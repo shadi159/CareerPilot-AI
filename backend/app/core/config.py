@@ -3,7 +3,9 @@ from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
+from typing import Literal
 
+from pydantic import Field, SecretStr
 
 ROOT_DIR = Path(__file__).resolve().parents[3]
 
@@ -17,6 +19,14 @@ class Settings(BaseSettings):
     POSTGRES_DB: str
     POSTGRES_USER: str
     POSTGRES_PASSWORD: str
+    POSTGRES_TEST_DB: str = "careerpilot_test_db"
+
+    JWT_SECRET_KEY: SecretStr = Field(min_length=32)
+    JWT_ALGORITHM: Literal["HS256"] = "HS256"
+    JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = Field(
+        default=30,
+        gt=0
+    )
 
     model_config = SettingsConfigDict(
         env_file=ROOT_DIR / ".env",
@@ -33,6 +43,13 @@ class Settings(BaseSettings):
             host=self.POSTGRES_HOST,
             port=self.POSTGRES_PORT,
             database=self.POSTGRES_DB
+        )
+
+
+    @property
+    def test_database_url(self) -> URL:
+        return self.database_url.set(
+            database=self.POSTGRES_TEST_DB
         )
 
 
