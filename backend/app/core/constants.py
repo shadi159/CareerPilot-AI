@@ -30,3 +30,11 @@ OUTBOX_PUBLISHED_RETENTION_DAYS = 7
 
 # Profile management
 INITIAL_PROFILE_REVISION = 1
+
+# Document extraction limits
+MAX_PDF_PAGES = 50
+
+# Separator between extracted PDF pages
+PDF_PAGE_SEPARATOR = "\n\n"
+
+MAX_FILE_SIZE = 10 * 1024 * 1024

@@ -9,8 +9,7 @@ from docx import Document
 from app.schemas import ResumeBase
 
 
-MAX_FILE_SIZE = 10 * 1024 * 1024
-
+from app.core.constants import MAX_FILE_SIZE
 MAX_DOCX_UNCOMPRESSED_SIZE = 50 * 1024 * 1024
 MAX_DOCX_ENTRIES = 1000
 
