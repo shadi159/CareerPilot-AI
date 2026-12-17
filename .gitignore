@@ -225,3 +225,45 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ==================================================
+# CareerPilot AI - Dataset Privacy & Security
+# ==================================================
+
+# PDF test documents - deny by default
+/backend/tests/fixtures/**/*.[pP][dD][fF]
+/backend/tests/datasets/**/*.[pP][dD][fF]
+
+# Dataset metadata and ground truth - explicit approval
+/backend/tests/datasets/**/metadata.json
+/backend/tests/datasets/**/ground_truth.json
+
+# Original editable documents
+/backend/tests/**/*.[dD][oO][cC][xX]
+/backend/tests/**/*.[dD][oO][cC]
+
+# Font files
+*.[tT][tT][fF]
+*.[oO][tT][fF]
+*.[tT][tT][cC]
+*.[wW][oO][fF][fF]
+*.[wW][oO][fF][fF]2
+
+# Private and temporary dataset directories
+/backend/tests/datasets/**/private/
+/backend/tests/datasets/**/temporary/
+/backend/tests/datasets/**/local/
+
+# Generated evaluation and benchmark reports
+/backend/reports/
+
+# Database backups
+*.dump
+*.dump.sha256
+*.dump.info.txt
+
+# ==================================================
+# Approved public dataset files - explicit allowlist
+# ==================================================
+
+# Add individually reviewed file paths here.
