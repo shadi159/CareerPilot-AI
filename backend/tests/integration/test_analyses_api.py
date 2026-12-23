@@ -15,6 +15,7 @@ def test_create_list_and_get_analysis(client,db_session):
     path=f"/api/v1/resumes/{response.json()['id']}/analyses"
     assert client.post(path).status_code==401
     assert client.post(path,headers=other["headers"]).status_code==404
+    assert client.get(path,headers=other["headers"]).status_code==404
     requested=client.post(path,headers=owner["headers"])
     assert requested.status_code==202
     assert requested.json()["status"]=="pending"

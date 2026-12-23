@@ -37,3 +37,34 @@ def test_structured_fields_no_inventions():
     assert edu.start_date=="2021" and edu.end_date=="2026" and edu.grade.value==85
     assert extract_projects(result,s)[0].description=="Developed a tool"
     assert {l.language_code:l.proficiency for l in extract_languages(result,s)}=={"he":"native","en":"fluent"}
+
+
+def test_experience_contacts_and_ambiguous_aliases(monkeypatch):
+    from app.ml.rule_based_extractor import extract_experience,extract_certifications
+    from app.ml import rule_based_extractor
+    text=("example lower\nLocation: Haifa\nhttps://linkedin.com/in/sample\n"
+          "https://github.com/sample\nhttps://example.org\nhttps://example.org/"+"x"*520+"\n"
+          "I go home and use lowercase js.\nSkills: REST APIs Python Python\n"
+          "Experience\nDeveloper at Example Company 2022-2024\n"
+          "- Implemented a tool\nOther responsibilities\n\nEducation\nUnspecified institution\n"
+          "Projects\n"+"A"*151+"\nCertifications\nTraining Certificate")
+    result=ExtractionResult("docx",text,0)
+    sections=detect_sections(text)
+    p=extract_personal_info(text,sections)
+    assert p.full_name is None and p.location=="Haifa"
+    assert p.links.linkedin.endswith("sample") and p.links.github.endswith("sample")
+    assert p.links.portfolio=="https://example.org"
+    experience=extract_experience(result,sections)
+    assert experience[0].job_title=="Developer"
+    assert experience[0].description==["- Implemented a tool"]
+    assert experience[1].description==["Other responsibilities"]
+    assert extract_education(result,sections)==[]
+    assert extract_projects(result,sections)==[]
+    assert extract_certifications(result,sections)[0].name=="Training Certificate"
+    monkeypatch.setattr(rule_based_extractor,"MAX_SKILLS_PER_PROFILE",1)
+    assert len(extract_skills(result,sections))==1
+
+def test_many_occurrences_cap_evidence():
+    text="Skills: "+"Python, "*30
+    result=ExtractionResult("docx",text,0)
+    assert len(extract_skills(result,detect_sections(text))[0].evidence)==20

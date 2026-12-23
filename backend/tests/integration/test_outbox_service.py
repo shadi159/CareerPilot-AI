@@ -44,3 +44,13 @@ def test_final_dispatch_failure_marks_pending_analysis_failed(db_session,uploade
     assert settle(db_session,delivery,published=False)
     assert event.status=="failed"
     assert db_session.get(ResumeAnalysis,analysis.id).error_code=="TASK_DISPATCH_FAILED"
+
+
+def test_publication_failure_requeues(db_session,uploaded):
+    user,resume=uploaded
+    analysis=request_analysis(db_session,user.id,resume.id)
+    def fail(*args):raise RuntimeError("secret")
+    assert publish_batch(db_session,fail)==0
+    event=db_session.scalar(select(OutboxEvent).where(OutboxEvent.aggregate_id==analysis.id))
+    assert event.status=="pending" and event.attempts==1
+    assert event.last_error=="Task publication failed."

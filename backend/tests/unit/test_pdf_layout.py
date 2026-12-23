@@ -37,3 +37,21 @@ def test_quality_diagnostics():
     assert "suspected_missing_text" in text_quality_warnings("Text \ue000")
     assert text_quality_warnings("?!")==("low_text_density",)
     assert text_quality_warnings("Python")==()
+
+
+def test_rotated_page_and_geometry_mismatch(monkeypatch):
+    from app.services.extraction import pdf_extractor
+    with pymupdf.open() as doc:
+        page=doc.new_page()
+        page.insert_text((40,50),"Original words")
+        page.set_rotation(90)
+        data=doc.tobytes()
+    monkeypatch.setattr(pdf_extractor,"reconstruct_columns",lambda *_:("Different text",("complex_layout",)))
+    result=extract_pdf_text(data)
+    assert "Original words" in result.text
+    assert {w.code for w in result.warnings}>={"ambiguous_reading_order","rotated_text"}
+
+def test_no_gutter_or_vertical_overlap():
+    blocks=[TextBlock(100,20,299,30,"A"),TextBlock(100,40,299,50,"B"),
+            TextBlock(301,20,400,30,"C"),TextBlock(301,40,400,50,"D")]
+    assert reconstruct_columns(blocks,600)==(None,())
