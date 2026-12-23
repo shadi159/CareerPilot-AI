@@ -119,3 +119,7 @@ See [public ATS configuration and job catalog API](STAGE6_HANDOFF.md).
 ## Stage 7 — AI Matching Engine
 
 See [matching scoring and API](STAGE7_HANDOFF.md).
+
+## Stage 8 — Skill Gap & Courses
+
+See [learning plan API and catalog](STAGE8_HANDOFF.md).

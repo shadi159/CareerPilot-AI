@@ -15,6 +15,7 @@ from app.api.analyses import router as analyses_router
 from app.api.profiles import router as profiles_router
 from app.api.jobs import router as jobs_router
 from app.api.matching import router as matching_router
+from app.api.learning import router as learning_router
 
 
 app = FastAPI(
@@ -48,6 +49,7 @@ app.include_router(analyses_router)
 app.include_router(profiles_router)
 app.include_router(jobs_router)
 app.include_router(matching_router)
+app.include_router(learning_router)
 
 @app.get("/")
 def root():

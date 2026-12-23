@@ -33,3 +33,12 @@ def test_reviewed_owner_rankings(client,db_session):
     assert payload["items"][0]["job"]["title"]=="Python Developer"
     assert payload["items"][0]["score"]==100
     assert payload["items"][1]["unconfirmed_or_missing_skills"]==["react"]
+
+    job_id=payload["items"][1]["job"]["id"]
+    learning_path=path+f"/jobs/{job_id}/learning"
+    assert client.get(learning_path,headers=other["headers"]).status_code==404
+    learning=client.get(learning_path,headers=owner["headers"])
+    assert learning.status_code==200
+    assert learning.headers["cache-control"]=="no-store"
+    assert learning.json()["resources"][0]["covers"]==["react"]
+    assert learning.json()["uncovered_skills"]==[]
