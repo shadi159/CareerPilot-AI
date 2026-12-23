@@ -115,3 +115,7 @@ and verified test results before beginning the next stage.
 ## Stage 6 — Job Discovery
 
 See [public ATS configuration and job catalog API](STAGE6_HANDOFF.md).
+
+## Stage 7 — AI Matching Engine
+
+See [matching scoring and API](STAGE7_HANDOFF.md).
