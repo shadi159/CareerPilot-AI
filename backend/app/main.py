@@ -11,6 +11,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from app.api.auth import router as auth_router
 from app.api.resumes import router as resumes_router
+from app.api.analyses import router as analyses_router
 
 
 app = FastAPI(
@@ -40,6 +41,7 @@ async def validation_exception_handler(
 
 app.include_router(auth_router)
 app.include_router(resumes_router)
+app.include_router(analyses_router)
 
 @app.get("/")
 def root():
