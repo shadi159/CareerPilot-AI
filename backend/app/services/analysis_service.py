@@ -191,5 +191,9 @@ def process_analysis(db:Session,analysis_id:UUID,encoder=None)->bool:
     except Exception:
         failure=AnalysisErrorCode.INTERNAL_ERROR
     else:
-        return finish_analysis(db,claim,extracted=extracted,language=language,result=result)
+        try:
+            return finish_analysis(db,claim,extracted=extracted,language=language,result=result)
+        except Exception:
+            # The transaction was rolled back; never emit raw result JSON in task logs.
+            failure=AnalysisErrorCode.INTERNAL_ERROR
     return finish_analysis(db,claim,failure=failure)
