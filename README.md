@@ -131,3 +131,7 @@ See [bilingual assistant API](STAGE9_HANDOFF.md).
 ## Stage 10 — n8n Automation
 
 See [daily job refresh workflow](STAGE10_HANDOFF.md).
+
+## Stage 11 — Web frontend
+
+See [React dashboard setup](STAGE11_HANDOFF.md).
