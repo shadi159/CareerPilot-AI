@@ -15,7 +15,7 @@ or perfect model accuracy.
 | 9 Agent & chatbot | `e24b887` | Bilingual typed intent routing, grounded job/match/course reads, optional local Ollama planner |
 | 10 Automation | `007de4b` | Local n8n refresh workflow (optional) and operator-only endpoint |
 | 11 Frontend | `96a192a` | React/TypeScript responsive bilingual UI and browser smoke |
-| Preferred Make automation | `b1a2cd0` | Outgoing authenticated Make webhook, source filtering, validated results, no inbound public access |
+| Preferred Make automation | `b1a2cd0` | Outgoing authenticated Make webhook, source filtering, validated results, no inbound public access; live Free-account activation later verified |
 | 12 Deployment | `7f2012e` | Compose app profile, local Kubernetes resources, migration/model provision/refresh jobs, CI |
 | Final features & security | `aae7e1e` | Google sign-in, nonce and rate protection, JWT hardening, bounded requests, dependency upgrades, Tailwind, query/junior/learning/profile UI enhancements |
 
@@ -65,19 +65,18 @@ encryption. No audit can certify the absence of all vulnerabilities.
    still work.
 4. The preferred Make workflow uses authenticated outbound HTTPS to Make,
    not a public callback into this computer. Follow
-   [Make setup](automation/MAKE_SETUP.md) once the owner's free Make
-   account is signed in. Direct local ATS sync works even without Make.
+   [Make setup](automation/MAKE_SETUP.md) to configure the local webhook credentials. The owner's Free-account Make
+   scenario was signed in, activated and tested. Direct local ATS sync works even without Make.
 5. Set up the optional free Google Web OAuth client ID and exact origin
    as explained in [SECURITY.md](SECURITY.md). No paid APIs or client secret
    required. Actual sign-in must be tested against the configured client.
 
 ## Outstanding live verification / scope
 
-- Actual Make account sign-in encountered Google's personal authentication
-  step. No Make subscription was purchased or scenario activated. A
-  Make webhook must be configured in the owner's free account; direct sync
-  remains an equivalent no-cost local alternative. The free-plan quota
-  applies to Make operations; never enable a paid plan.
+- Make: the Free-account scenario was activated and verified with live Greenhouse/Ashby
+  and unauthorized/invalid-payload tests, including the actual Python integration.
+  The local Windows .env and scheduler are not yet configured. No Make subscription
+  was purchased. The free-plan quota applies; direct sync stays free and available.
 - Real Google account login is intentionally disabled until the user
   configures their own Google web OAuth client ID and authorized origin.
   The backend/SDK path and cryptographic verification were tested without
@@ -102,3 +101,7 @@ encryption. No audit can certify the absence of all vulnerabilities.
 
 No paid service or purchase is necessary for the local workflow. User
 authentication and integration configuration are deliberately not faked.
+
+## Make live integration follow-up
+
+See [verified activation and live checks](automation/MAKE_SETUP.md#verified-activation-24-dec-2026). No private webhook URL, API key or account identifier is committed.
