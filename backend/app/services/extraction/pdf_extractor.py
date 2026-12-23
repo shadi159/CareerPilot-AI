@@ -1,4 +1,5 @@
 
+from collections import Counter
 from time import perf_counter
 
 import pymupdf
@@ -14,6 +15,7 @@ from app.core.constants import (
 from app.services.extraction.contracts import (
     ExtractedPage,
     ExtractionResult,
+    ExtractionWarning,
 )
 
 from app.services.extraction.exceptions import (
@@ -22,6 +24,10 @@ from app.services.extraction.exceptions import (
     EncryptedDocumentError,
     NoExtractableTextError,
     ExtractionLimitExceededError,
+)
+
+from app.services.extraction.pdf_layout import (
+    TextBlock, reconstruct_columns, text_quality_warnings,
 )
 
 HEBREW_LETTER_PATTERN = re.compile(
@@ -121,6 +127,7 @@ def extract_pdf_text(
     text_parts: list[str] = []
 
     current_offset = 0
+    warnings: list[ExtractionWarning] = []
 
     try:
         with pymupdf.open(
@@ -137,6 +144,32 @@ def extract_pdf_text(
                 page = document.load_page(page_index)
 
                 page_text = _extract_page_text(page)
+                # A MuPDF block can combine the same row from two columns.
+                # Use its constituent text lines as the geometric units.
+                blocks = []
+                for block in page.get_text(
+                    "dict", sort=False, flags=(
+                        pymupdf.TEXTFLAGS_DICT & ~pymupdf.TEXT_PRESERVE_IMAGES
+                    )
+                )["blocks"]:
+                    if block["type"] != 0:
+                        continue
+                    for line in block["lines"]:
+                        line_text = "".join(span["text"] for span in line["spans"])
+                        if line_text.strip():
+                            blocks.append(TextBlock(*line["bbox"], line_text))
+                candidate, layout_warnings = reconstruct_columns(blocks, page.rect.width)
+                # A geometry-based order is accepted only when it preserves
+                # the same non-whitespace characters as the baseline.
+                if candidate is not None:
+                    if Counter("".join(candidate.split())) == Counter("".join(page_text.split())):
+                        page_text = candidate
+                    else:
+                        layout_warnings = ("complex_layout", "ambiguous_reading_order")
+                if page.rotation:
+                    layout_warnings += ("rotated_text",)
+                for code in dict.fromkeys(layout_warnings + text_quality_warnings(page_text)):
+                    warnings.append(ExtractionWarning(code, page_index + 1))
 
                 if page_index > 0:
                     current_offset += len(
@@ -191,4 +224,5 @@ def extract_pdf_text(
         processing_time_ms=processing_time_ms,
         page_count=page_count,
         pages=tuple(extracted_pages),
+        warnings=tuple(warnings),
     )

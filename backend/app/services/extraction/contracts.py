@@ -25,6 +25,14 @@ class ExtractedPage:
 
 
 @dataclass(frozen=True, slots=True)
+class ExtractionWarning:
+    """Safe quality diagnostic tied to an optional PDF page."""
+
+    code: str
+    page_number: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class ExtractionResult:
     """Structured result of document text extraction."""
 
@@ -33,6 +41,7 @@ class ExtractionResult:
     processing_time_ms: int
     page_count: int | None = None
     pages: tuple[ExtractedPage, ...] = ()
+    warnings: tuple[ExtractionWarning, ...] = ()
 
     @property
     def character_count(self) -> int:
