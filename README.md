@@ -127,3 +127,7 @@ See [learning plan API and catalog](STAGE8_HANDOFF.md).
 ## Stage 9 — AI Agent & Chatbot
 
 See [bilingual assistant API](STAGE9_HANDOFF.md).
+
+## Stage 10 — n8n Automation
+
+See [daily job refresh workflow](STAGE10_HANDOFF.md).

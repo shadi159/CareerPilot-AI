@@ -30,6 +30,8 @@ class Settings(BaseSettings):
 
     CELERY_BROKER_URL: str = "redis://127.0.0.1:6379/0"
     LOCAL_CHAT_MODEL_ENABLED: bool = False
+    AUTOMATION_TOKEN: SecretStr | None = Field(default=None, min_length=32, max_length=256)
+    JOB_BOARDS_CONFIG: Path = ROOT_DIR / "backend" / "job_boards.example.json"
 
     model_config = SettingsConfigDict(
         env_file=ROOT_DIR / ".env",

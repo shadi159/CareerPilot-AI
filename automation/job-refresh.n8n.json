@@ -1,0 +1,31 @@
+{
+  "name": "CareerPilot AI - daily public job refresh",
+  "nodes": [
+    {
+      "parameters": {"rule":{"interval":[{"field":"days","daysInterval":1,"triggerAtHour":8,"triggerAtMinute":0}]}},
+      "id":"35d62ec1-205c-4aeb-89bd-010457dfb1ab",
+      "name":"Daily schedule",
+      "type":"n8n-nodes-base.scheduleTrigger",
+      "typeVersion":1.2,
+      "position":[0,0]
+    },
+    {
+      "parameters": {
+        "method":"POST",
+        "url":"http://127.0.0.1:8000/api/v1/internal/jobs/refresh",
+        "authentication":"genericCredentialType",
+        "genericAuthType":"httpHeaderAuth",
+        "options":{"timeout":350000}
+      },
+      "id":"7649ee82-ccb9-4e99-a113-9e5798661838",
+      "name":"Refresh configured public boards",
+      "type":"n8n-nodes-base.httpRequest",
+      "typeVersion":4.2,
+      "position":[260,0]
+    }
+  ],
+  "connections":{"Daily schedule":{"main":[[{"node":"Refresh configured public boards","type":"main","index":0}]]}},
+  "active":false,
+  "settings":{"executionOrder":"v1","timezone":"Asia/Jerusalem","saveDataSuccessExecution":"none","saveDataErrorExecution":"all"},
+  "pinData":{}
+}

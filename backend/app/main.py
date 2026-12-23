@@ -17,6 +17,7 @@ from app.api.jobs import router as jobs_router
 from app.api.matching import router as matching_router
 from app.api.learning import router as learning_router
 from app.api.chat import router as chat_router
+from app.api.automation import router as automation_router
 
 
 app = FastAPI(
@@ -52,6 +53,7 @@ app.include_router(jobs_router)
 app.include_router(matching_router)
 app.include_router(learning_router)
 app.include_router(chat_router)
+app.include_router(automation_router)
 
 @app.get("/")
 def root():
