@@ -11,3 +11,6 @@ pytest-cov==7.1.0
 coverage==7.18.0
 iniconfig==2.3.1
 pluggy==1.7.0
+
+# PDF quality evaluation
+rapidfuzz==4.0.1
