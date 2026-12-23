@@ -28,7 +28,7 @@ class SkillDefinition:
     aliases: tuple[str, ...] = ()
 
 
-TAXONOMY_VERSION = "1.0.0"
+TAXONOMY_VERSION = "1.1.0"
 
 _RAW = {
     SkillCategory.PROGRAMMING_LANGUAGE: [
@@ -68,7 +68,7 @@ _RAW = {
     ],
     SkillCategory.WEB_API: [
         ("REST API","rest_api","REST APIs","RESTful API"),("GraphQL","graphql"),("WebSockets","websockets","Socket.io"),
-        ("OAuth","oauth"),("JWT","jwt"),
+        ("OAuth","oauth"),("JWT","jwt"),("Webhooks","webhooks","Webhook"),
     ],
     SkillCategory.DATA_ANALYSIS: [
         ("NumPy","numpy"),("Pandas","pandas"),("SciPy","scipy"),("Data Analysis","data_analysis","ניתוח נתונים"),
@@ -83,7 +83,7 @@ _RAW = {
     SkillCategory.SECURITY: [("Cryptography","cryptography","קריפטוגרפיה"),("Authentication","authentication"),("Encryption","encryption")],
     SkillCategory.TESTING: [("Pytest","pytest"),("Unit Testing","unit_testing","Unit Tests"),("Integration Testing","integration_testing"),
         ("Test Automation","test_automation","Automated Testing","אוטומציה של בדיקות"),("Playwright","playwright"),("Selenium","selenium"),("Cypress","cypress")],
-    SkillCategory.TOOLS: [("Git","git"),("GitHub","github"),("VS Code","vs_code","Visual Studio Code"),("Jupyter","jupyter"),("Google Colab","google_colab","Colab")],
+    SkillCategory.TOOLS: [("Make automation","make_automation","Make.com","Integromat","Make Academy"),("Git","git"),("GitHub","github"),("VS Code","vs_code","Visual Studio Code"),("Jupyter","jupyter"),("Google Colab","google_colab","Colab")],
     SkillCategory.SOFT_SKILL: [("Teamwork","teamwork","עבודת צוות"),("Communication","communication","תקשורת בין אישית"),
         ("Problem Solving","problem_solving","פתרון בעיות"),("Time Management","time_management","ניהול זמן")],
 }

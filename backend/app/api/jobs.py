@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.api.dependencies import get_current_user
 from app.core.database import get_db
 from app.models.job import Job
+from app.jobs.lead_sources import SOURCES, Source
 
 # Conservative explicit locality aliases; an unknown location never matches.
 NORTH_LOCATIONS = (
@@ -27,6 +28,7 @@ class JobSummary(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: UUID
     company: str
+    discovery_source: str | None = None
     title: str
     location: str
     workplace: str
@@ -66,6 +68,10 @@ def list_jobs(db: Session = Depends(get_db),
                           Job.published_at <= now)
     return db.scalars(stmt.order_by(Job.published_at.desc().nulls_last(), Job.id)
                       .limit(limit).offset(offset)).all()
+
+@router.get("/sources", response_model=list[Source])
+def discovery_sources():
+    return SOURCES
 
 @router.get("/{job_id}", response_model=JobDetail)
 def get_job(job_id: UUID, db: Session = Depends(get_db)):

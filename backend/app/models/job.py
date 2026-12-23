@@ -14,6 +14,7 @@ class Job(Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     provider: Mapped[str] = mapped_column(String(20))
     board: Mapped[str] = mapped_column(String(100))
+    discovery_source: Mapped[str | None] = mapped_column(String(30), nullable=True)
     external_id: Mapped[str] = mapped_column(String(200))
     company: Mapped[str] = mapped_column(String(255))
     title: Mapped[str] = mapped_column(String(255))

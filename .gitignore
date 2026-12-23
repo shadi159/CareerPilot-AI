@@ -267,3 +267,6 @@ __marimo__/
 # ==================================================
 
 # Add individually reviewed file paths here.
+
+# Local operator job-import files
+verified-leads*.json

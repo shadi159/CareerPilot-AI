@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.api.dependencies import get_current_user
 from app.api.matching import reviewed_profile
 from app.core.database import get_db
-from app.jobs.learning import CATALOG_VERSION, recommend
+from app.jobs.learning import CATALOG, CATALOG_VERSION, recommend
 from app.jobs.matching import compare_skills
 from app.models import Job, User
 
@@ -42,3 +42,9 @@ def plan(analysis_id: UUID,job_id: UUID,response: Response,user:User=Depends(get
         unconfirmed_or_missing_skills=list(gaps.missing),uncovered_skills=uncovered,
         resources=[CourseRecommendation(title=r.title,provider=r.provider,url=r.url,format=r.format,
                                           covers=list(covered)) for r,covered in recommendations])
+
+@router.get("/learning/catalog",response_model=list[CourseRecommendation])
+def learning_catalog(user:User=Depends(get_current_user)):
+    """Curated public resources, available independently of a selected job."""
+    return [CourseRecommendation(title=r.title,provider=r.provider,url=r.url,format=r.format,
+                                 covers=list(r.skills)) for r in CATALOG]

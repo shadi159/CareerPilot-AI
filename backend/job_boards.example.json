@@ -1,6 +1,37 @@
 [
-  {"provider":"greenhouse","slug":"asteralabs","company":"Astera Labs"},
-  {"provider":"ashby","slug":"huskeys","company":"Huskeys"},
-  {"provider":"ashby","slug":"surgimate","company":"Surgimate"},
-  {"provider":"ashby","slug":"finout","company":"Finout"}
+  {
+    "provider": "greenhouse",
+    "slug": "asteralabs",
+    "company": "Astera Labs"
+  },
+  {
+    "provider": "ashby",
+    "slug": "huskeys",
+    "company": "Huskeys"
+  },
+  {
+    "provider": "ashby",
+    "slug": "surgimate",
+    "company": "Surgimate"
+  },
+  {
+    "provider": "ashby",
+    "slug": "finout",
+    "company": "Finout"
+  },
+  {
+    "provider": "ashby",
+    "slug": "HUMAN",
+    "company": "HUMAN"
+  },
+  {
+    "provider": "ashby",
+    "slug": "harmony",
+    "company": "Harmony"
+  },
+  {
+    "provider": "ashby",
+    "slug": "stigg",
+    "company": "Stigg"
+  }
 ]

@@ -148,3 +148,10 @@ and HMAC signatures, not as a fast substitute for password hashing.
 
 See [final project handoff and verified results](FINAL_HANDOFF.md) for stage
 commits, test results, local startup instructions and outstanding live checks.
+
+### Expanded job discovery
+
+The job dashboard includes free discovery links to LinkedIn, HireMeTech,
+AllJobs and major employer career sites. Verified public listings can
+be imported without paid APIs; see [expanded sources and course workflow](LEAD_SOURCES.md).
+The existing public ATS / Make synchronization remains unchanged.

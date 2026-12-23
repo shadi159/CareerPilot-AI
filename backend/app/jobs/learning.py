@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 from app.jobs.matching import SkillMatch
 
-CATALOG_VERSION = "2026-12-23"
+CATALOG_VERSION = "2026-12-24"
 
 @dataclass(frozen=True)
 class Resource:
@@ -23,6 +23,14 @@ CATALOG = (
              ("javascript","react","node.js","mongodb","graphql","typescript","rest_api","ci_cd")),
     Resource("LLM Course","Hugging Face","https://huggingface.co/learn/llm-course/chapter1/1",
              ("nlp","llm","transformers")),
+    Resource("AI Agents Course","Hugging Face","https://huggingface.co/learn/agents-course/unit0/introduction",
+             ("ai_agents","rag","llm")),
+    Resource("Model Context Protocol Course","Hugging Face","https://huggingface.co/learn/mcp-course/unit0/introduction",
+             ("mcp", "ai_agents")),
+    Resource("Setting Up My First Scenario","Make Academy","https://academy.make.com/courses/FoundationC01",
+             ("make_automation",)),
+    Resource("Introduction to HTTP","Make Academy","https://academy.make.com/courses/IntermediateC03",
+             ("make_automation","rest_api","webhooks")),
     Resource("GitHub Skills","GitHub","https://skills.github.com/",("github","git","github_actions","ci_cd")),
     Resource("PostgreSQL Tutorial","PostgreSQL Global Development Group",
              "https://www.postgresql.org/docs/current/tutorial.html",("postgresql","sql"),"tutorial"),
