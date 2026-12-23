@@ -16,7 +16,10 @@ from .text_preprocessor import normalize_text
 _EMAIL = re.compile(r"(?<![\w@])[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[\w.-]+\.[A-Za-z]{2,}(?![\w@])")
 _URL = re.compile(r"https?://[^\s<>]+", re.I)
 _PHONE = re.compile(r"(?<![\w\d])(?:\+\d{1,3}[ .-]?)?(?:\(?0?\d{1,3}\)?[ .-]?)?\d(?:[ .-]?\d){7,12}(?![\w\d])")
-_YEARS = re.compile(r"(?<!\d)((?:19|20)\d{2})(?:\s*[-–—]\s*((?:19|20)\d{2}|present|current|היום))?", re.I)
+_DATE = r"(?:19|20)\d{2}(?:-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?)?"
+_YEARS = re.compile(rf"(?<!\d)({_DATE})(?:\s*[-–—]\s*({_DATE}|present|current|היום))?(?!\d)", re.I)
+_TITLE = re.compile(r"(?i)^(?:job title|title|role|תפקיד)\s*:\s*(.+)$")
+_PROFESSION = re.compile(r"(?i)\b(?:engineer|developer|researcher|analyst|scientist|designer)\b|מהנדס|מפתח|חוקר|אנליסט")
 _DEGREES = re.compile(r"\b(?:B\.?\s*Sc\.?|M\.?\s*Sc\.?|Ph\.?\s*D\.?|B\.?\s*A\.?|M\.?\s*A\.?)\b|תואר\s+(?:ראשון|שני|שלישי)",re.I)
 
 
@@ -125,12 +128,23 @@ def _dates(text):
     match=_YEARS.search(text)
     if not match:return {}
     start,end=match.groups()
-    return {"start_date":start,"end_date":end if end and end.isdigit() else None}
+    return {"start_date":start,"end_date":end if end and end[0].isdigit() else None}
 
 
 def extract_summary(result,sections):
     lines=[line for line,_ in _lines(result,sections,"professional_summary")]
-    return ProfessionalSummary(text="\n".join(lines)[:10000] or None)
+    titles=[]
+    for section in sections:
+        if section.type not in {"header","professional_summary"}:
+            continue
+        for line in result.text[section.content_start_offset:section.end_offset].splitlines():
+            line=line.strip()
+            match=_TITLE.match(line)
+            if match:
+                titles.append(match[1][:512])
+            elif section.type=="header" and len(line)<=100 and len(line.split())<=8 and _PROFESSION.search(line):
+                titles.append(line)
+    return ProfessionalSummary(text="\n".join(lines)[:10000] or None,job_titles=list(dict.fromkeys(titles))[:50])
 
 
 def extract_education(result,sections):
@@ -143,34 +157,66 @@ def extract_education(result,sections):
         grade_match=re.search(r"\bGPA\s*:?\s*(\d+(?:\.\d+)?)(?:\s*/\s*(\d+(?:\.\d+)?))?",line,re.I)
         grade=Grade(value=float(grade_match[1]),scale=float(grade_match[2]) if grade_match[2] else None) if grade_match else None
         values.append(Education(institution=left[:512] or None,degree=degree.group().strip(),
-            field_of_study=right[:512] or None,grade=grade,evidence=[ev],**_dates(line)))
+            field_of_study=right[:512] or None,grade=grade,evidence=[ev],
+            is_ongoing=True if re.search(r"\b(?:present|current|ongoing)\b|היום|בתהליך",line,re.I) else None,**_dates(line)))
     return values[:100]
+
+
+def _skill_keys(skills,evidence):
+    # Only attach skills literally found within the record's own evidence.
+    return [skill.normalized_name for skill in skills if any(
+        line.start_offset<=ev.start_offset<ev.end_offset<=line.end_offset
+        for line in evidence for ev in skill.evidence
+    )]
 
 
 def extract_projects(result,sections):
     projects=[]
     for line,ev in _lines(result,sections,"projects"):
-        if line.startswith(("•","-","*")) and projects:
+        labeled=re.match(r"(?i)^(description|technologies|tech stack|role|url|תיאור|טכנולוגיות|תפקיד|קישור)\s*:\s*(.+)$",line)
+        if projects and labeled:
+            p=projects[-1]
+            label,value=labeled.groups()
+            label=label.casefold()
+            if label in {"role","תפקיד"}:p.role=value[:512]
+            elif label in {"url","קישור"}:
+                if _URL.fullmatch(value):p.url=value[:512]
+            elif label in {"description","תיאור"}:p.description=value[:10000]
+            if len(p.evidence)<20:p.evidence.append(ev)
+        elif line.startswith(("•","-","*")) and projects:
             p=projects[-1]
             p.description=((p.description or "")+"\n"+line.lstrip("•-* ").strip()).strip()[:10000]
             if len(p.evidence)<20:p.evidence.append(ev)
         elif len(line)<=150 and len(projects)<100:
             projects.append(Project(name=line,evidence=[ev]))
+    if projects:
+        skills=extract_skills(result,sections)
+        for project in projects:
+            project.technologies=_skill_keys(skills,project.evidence)
     return projects
 
 
 def extract_experience(result,sections):
     records=[]
-    for s in ("experience","volunteering"):
-        for line,ev in _lines(result,sections,s):
+    for section_type in ("experience","volunteering"):
+        for line,ev in _lines(result,sections,section_type):
             role_sep=re.match(r"(.+?)\s+(?:at|ב־|ב-)\s+(.+)",line,re.I)
             if role_sep and len(records)<100:
-                records.append(Experience(job_title=role_sep[1][:512],company=role_sep[2][:512],
+                company=_YEARS.split(role_sep[2],maxsplit=1)[0].strip(" |—–-,:")
+                records.append(Experience(job_title=role_sep[1][:512],company=company[:512] or None,
+                    employment_type="volunteer" if section_type=="volunteering" else None,
+                    is_current=True if re.search(r"\b(?:present|current)\b|היום",line,re.I) else None,
                     evidence=[ev],**_dates(line)))
             elif records and line.startswith(("•","-","*")):
-                if len(records[-1].description)<100:records[-1].description.append(line)
+                if len(records[-1].description)<100:
+                    records[-1].description.append(line)
+                    if len(records[-1].evidence)<20:records[-1].evidence.append(ev)
             elif len(records)<100:
                 records.append(Experience(description=[line],evidence=[ev],**_dates(line)))
+    if records:
+        skills=extract_skills(result,sections)
+        for record in records:
+            record.skills=_skill_keys(skills,record.evidence)
     return records
 
 

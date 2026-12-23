@@ -68,3 +68,25 @@ def test_many_occurrences_cap_evidence():
     text="Skills: "+"Python, "*30
     result=ExtractionResult("docx",text,0)
     assert len(extract_skills(result,detect_sections(text))[0].evidence)==20
+
+
+def test_date_precision_and_record_specific_technology():
+    from app.ml.rule_based_extractor import extract_experience
+    text=("Example Candidate\nJunior Software Engineer\nPROFILE\nTitle: Python Developer\n"
+          "EDUCATION\nExample College BSc Software Engineering 2022-09 – present\n"
+          "EXPERIENCE\nDeveloper at Example Company 2024-01-15 – 2025-06\n"
+          "- Built Python software with Flask\nPROJECTS\nProject Alpha\n"
+          "Role: Backend Developer\nTechnologies: React, PostgreSQL\n"
+          "URL: https://example.org/project\nDescription: A sample application")
+    result=ExtractionResult("docx",text,0)
+    sections=detect_sections(text)
+    summary=extract_summary(result,sections)
+    assert summary.job_titles==["Junior Software Engineer","Python Developer"]
+    edu=extract_education(result,sections)[0]
+    assert edu.start_date=="2022-09" and edu.end_date is None and edu.is_ongoing
+    experience=extract_experience(result,sections)[0]
+    assert experience.company=="Example Company" and experience.start_date=="2024-01-15" and experience.end_date=="2025-06"
+    assert experience.skills==["python","flask"]
+    project=extract_projects(result,sections)[0]
+    assert project.role=="Backend Developer" and project.url=="https://example.org/project"
+    assert project.technologies==["react","postgresql"]

@@ -38,7 +38,11 @@ def detect_sections(text: str) -> tuple[Section, ...]:
     for raw in text.splitlines(keepends=True):
         stripped = raw.strip()
         label, colon, remainder = stripped.partition(":")
-        kind = _ALIAS.get(_heading_key(label if colon else stripped))
+        key = _heading_key(label if colon else stripped)
+        kind = _ALIAS.get(key)
+        # Inline project fields are content, not a new top-level skill section.
+        if current[0]=="projects" and colon and remainder.strip() and key in {"technologies","tech stack","טכנולוגיות"}:
+            kind=None
         if kind:
             if line_start > current[2]:
                 sections.append(Section(current[0],current[1],current[2],line_start,current[3]))
