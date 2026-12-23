@@ -1,0 +1,135 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: careerpilot
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: careerpilot-config
+  namespace: careerpilot
+data:
+  POSTGRES_HOST: postgres
+  POSTGRES_PORT: "5432"
+  POSTGRES_DB: careerpilot_db
+  POSTGRES_USER: careerpilot
+  CELERY_BROKER_URL: redis://valkey:6379/0
+  HF_HUB_OFFLINE: "1"
+  HF_HUB_DISABLE_TELEMETRY: "1"
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-data
+  namespace: careerpilot
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: valkey-data
+  namespace: careerpilot
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: model-cache
+  namespace: careerpilot
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 3Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: careerpilot
+spec:
+  type: ClusterIP
+  selector: {app: postgres}
+  ports: [{port: 5432, targetPort: 5432}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: careerpilot
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: postgres}
+  template:
+    metadata:
+      labels: {app: postgres}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - name: postgres
+        image: postgres:17
+        ports: [{containerPort: 5432}]
+        env:
+        - name: POSTGRES_DB
+          valueFrom: {configMapKeyRef: {name: careerpilot-config, key: POSTGRES_DB}}
+        - name: POSTGRES_USER
+          valueFrom: {configMapKeyRef: {name: careerpilot-config, key: POSTGRES_USER}}
+        - name: POSTGRES_PASSWORD
+          valueFrom: {secretKeyRef: {name: careerpilot-secrets, key: POSTGRES_PASSWORD}}
+        - name: PGDATA
+          value: /var/lib/postgresql/data/pgdata
+        readinessProbe:
+          exec: {command: ["pg_isready","-U","careerpilot","-d","careerpilot_db"]}
+          periodSeconds: 5
+        volumeMounts: [{name: data, mountPath: /var/lib/postgresql/data}]
+      volumes:
+      - name: data
+        persistentVolumeClaim: {claimName: postgres-data}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: valkey
+  namespace: careerpilot
+spec:
+  type: ClusterIP
+  selector: {app: valkey}
+  ports: [{port: 6379, targetPort: 6379}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: valkey
+  namespace: careerpilot
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: valkey}
+  template:
+    metadata:
+      labels: {app: valkey}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - name: valkey
+        image: valkey/valkey:8.1
+        args: ["valkey-server","--appendonly","yes"]
+        ports: [{containerPort: 6379}]
+        readinessProbe:
+          exec: {command: ["valkey-cli","ping"]}
+          periodSeconds: 5
+        volumeMounts: [{name: data, mountPath: /data}]
+      volumes:
+      - name: data
+        persistentVolumeClaim: {claimName: valkey-data}

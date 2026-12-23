@@ -135,3 +135,7 @@ See [daily job refresh workflow](STAGE10_HANDOFF.md).
 ## Stage 11 — Web frontend
 
 See [React dashboard setup](STAGE11_HANDOFF.md).
+
+## Stage 12 — Deployment
+
+See [local Compose and Kubernetes setup](STAGE12_HANDOFF.md). No paid service required.

@@ -1,0 +1,30 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: job-refresh, namespace: careerpilot}
+spec:
+  schedule: "0 8 * * *"
+  timeZone: "Asia/Jerusalem"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 600
+      template:
+        metadata:
+          labels: {app: job-refresh}
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          containers:
+          - name: refresh
+            image: careerpilot-backend:local
+            imagePullPolicy: Never
+            command: ["python","-m","app.jobs.sync","job_boards.example.json"]
+            envFrom:
+            - configMapRef: {name: careerpilot-config}
+            - secretRef: {name: careerpilot-secrets}
+            securityContext:
+              runAsNonRoot: true
+              allowPrivilegeEscalation: false
+              capabilities: {drop: ["ALL"]}

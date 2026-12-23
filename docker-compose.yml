@@ -1,4 +1,20 @@
 
+x-app: &app
+  image: careerpilot-backend:local
+  build:
+    context: .
+    dockerfile: backend/Dockerfile
+  profiles: ["app"]
+  env_file: .env
+  environment:
+    POSTGRES_HOST: postgres
+    POSTGRES_PORT: 5432
+    CELERY_BROKER_URL: redis://valkey:6379/0
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+  volumes:
+    - model_cache:/app/model-cache
+
 services:
   postgres:
     image: postgres:17
@@ -37,6 +53,57 @@ services:
       timeout: 5s
       retries: 5
 
+  migration:
+    <<: *app
+    command: ["alembic","upgrade","head"]
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  backend:
+    <<: *app
+    restart: unless-stopped
+    depends_on:
+      migration: {condition: service_completed_successfully}
+      valkey: {condition: service_healthy}
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/database', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  worker:
+    <<: *app
+    restart: unless-stopped
+    command: ["celery","-A","app.automation.celery_app:celery_app","worker","--pool=prefork","--concurrency=1","--loglevel=INFO"]
+    depends_on:
+      migration: {condition: service_completed_successfully}
+      valkey: {condition: service_healthy}
+
+  dispatcher:
+    <<: *app
+    restart: unless-stopped
+    command: ["python","-m","app.automation.dispatcher"]
+    depends_on:
+      migration: {condition: service_completed_successfully}
+      valkey: {condition: service_healthy}
+
+  frontend:
+    profiles: ["app"]
+    image: careerpilot-frontend:local
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      backend: {condition: service_healthy}
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+
 volumes:
   postgres_data:
   valkey_data:
+  model_cache:

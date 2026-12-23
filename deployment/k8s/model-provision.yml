@@ -1,0 +1,24 @@
+apiVersion: batch/v1
+kind: Job
+metadata: {name: careerpilot-model-provision, namespace: careerpilot}
+spec:
+  backoffLimit: 1
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext: {fsGroup: 10001}
+      containers:
+      - name: model
+        image: careerpilot-backend:local
+        imagePullPolicy: Never
+        command: ["python","-c","from huggingface_hub import snapshot_download; snapshot_download(repo_id='intfloat/multilingual-e5-small', revision='614241f622f53c4eeff9890bdc4f31cfecc418b3')"]
+        env: [{name: HF_HUB_OFFLINE, value: "0"}]
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          capabilities: {drop: ["ALL"]}
+        volumeMounts: [{name: model, mountPath: /app/model-cache}]
+      volumes:
+      - name: model
+        persistentVolumeClaim: {claimName: model-cache}
