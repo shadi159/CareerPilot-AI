@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     )
 
     CELERY_BROKER_URL: str = "redis://127.0.0.1:6379/0"
+    LOCAL_CHAT_MODEL_ENABLED: bool = False
 
     model_config = SettingsConfigDict(
         env_file=ROOT_DIR / ".env",

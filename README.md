@@ -123,3 +123,7 @@ See [matching scoring and API](STAGE7_HANDOFF.md).
 ## Stage 8 — Skill Gap & Courses
 
 See [learning plan API and catalog](STAGE8_HANDOFF.md).
+
+## Stage 9 — AI Agent & Chatbot
+
+See [bilingual assistant API](STAGE9_HANDOFF.md).
