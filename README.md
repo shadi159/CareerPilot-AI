@@ -111,3 +111,7 @@ small synthetic tests, not production-level accuracy guarantees.
 
 See [Stage 5 technical handoff](STAGE5_HANDOFF.md) for the implementation
 and verified test results before beginning the next stage.
+
+## Stage 6 — Job Discovery
+
+See [public ATS configuration and job catalog API](STAGE6_HANDOFF.md).
