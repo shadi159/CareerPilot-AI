@@ -1,7 +1,6 @@
 """Transactional analysis requests and an idempotent worker lifecycle."""
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from time import monotonic
 from uuid import UUID, uuid4
 
 from sqlalchemy import func, select
@@ -100,6 +99,7 @@ _ERROR_MESSAGES={
 
 def mark_failed(analysis:ResumeAnalysis,code:AnalysisErrorCode,at:datetime):
     analysis.status=AnalysisStatus.FAILED
+    analysis.updated_at=at
     analysis.completed_at=at
     analysis.error_code=code
     analysis.error_message=_ERROR_MESSAGES[code]
@@ -129,6 +129,7 @@ def claim_analysis(db:Session,analysis_id:UUID)->Claim|None:
             return None
         analysis.status=AnalysisStatus.PROCESSING
         analysis.started_at=timestamp
+        analysis.updated_at=timestamp
         claim=Claim(analysis.id,timestamp,resume.file_extension,resume.file_content)
         db.commit()
         return claim
@@ -147,6 +148,9 @@ def finish_analysis(db:Session,claim:Claim,*,extracted=None,language=None,result
             db.rollback()
             return False
         timestamp=now()
+        active=db.scalar(select(User.is_active).join(Resume,Resume.user_id==User.id).where(Resume.id==analysis.resume_id))
+        if active is not True:
+            failure=AnalysisErrorCode.USER_INACTIVE
         if (timestamp-claim.started_at).total_seconds()>=ANALYSIS_PROCESSING_TIMEOUT_SECONDS:
             failure=AnalysisErrorCode.ANALYSIS_TIMEOUT
         if failure:
@@ -160,6 +164,7 @@ def finish_analysis(db:Session,claim:Claim,*,extracted=None,language=None,result
             analysis.model_name=result.analysis_metadata.model_id
             analysis.model_revision=result.analysis_metadata.model_revision
             analysis.completed_at=timestamp
+            analysis.updated_at=timestamp
             analysis.processing_time_ms=max(0,int((timestamp-claim.started_at).total_seconds()*1000))
             db.add(ResumeProfile(analysis_id=analysis.id,profile_data=result.model_dump(mode="json")))
         db.commit()

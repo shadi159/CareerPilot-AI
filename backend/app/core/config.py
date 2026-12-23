@@ -28,6 +28,8 @@ class Settings(BaseSettings):
         gt=0
     )
 
+    CELERY_BROKER_URL: str = "redis://127.0.0.1:6379/0"
+
     model_config = SettingsConfigDict(
         env_file=ROOT_DIR / ".env",
         env_file_encoding="utf-8",
