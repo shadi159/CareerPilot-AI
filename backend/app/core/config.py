@@ -5,7 +5,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, model_validator
+from urllib.parse import urlsplit
+import re
 
 ROOT_DIR = Path(__file__).resolve().parents[3]
 
@@ -30,6 +32,9 @@ class Settings(BaseSettings):
 
     CELERY_BROKER_URL: str = "redis://127.0.0.1:6379/0"
     LOCAL_CHAT_MODEL_ENABLED: bool = False
+    GOOGLE_CLIENT_ID: str | None = None
+    GOOGLE_ALLOWED_ORIGIN: str = "http://localhost:8080"
+    GOOGLE_COOKIE_SECURE: bool = False
     AUTOMATION_TOKEN: SecretStr | None = Field(default=None, min_length=32, max_length=256)
     MAKE_WEBHOOK_URL: SecretStr | None = None
     MAKE_WEBHOOK_KEY: SecretStr | None = None
@@ -40,6 +45,21 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore"
     )
+
+    @model_validator(mode="after")
+    def validate_google_setup(self):
+        if self.GOOGLE_CLIENT_ID:
+            if not re.fullmatch(r"[A-Za-z0-9_-]+\.apps\.googleusercontent\.com",self.GOOGLE_CLIENT_ID):
+                raise ValueError("Google web client ID is invalid")
+            origin=urlsplit(self.GOOGLE_ALLOWED_ORIGIN)
+            if (not origin.hostname or origin.username or origin.password or origin.path or
+                origin.query or origin.fragment or origin.scheme not in {"http","https"}):
+                raise ValueError("Google sign-in origin must be an exact web origin")
+            if origin.scheme=="http" and origin.hostname not in {"localhost","127.0.0.1","::1"}:
+                raise ValueError("Google sign-in requires HTTPS except on loopback")
+            if origin.scheme=="https" and not self.GOOGLE_COOKIE_SECURE:
+                raise ValueError("Secure nonce cookie required for HTTPS")
+        return self
 
     @property
     def database_url(self) -> URL:

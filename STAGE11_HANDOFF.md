@@ -18,3 +18,8 @@ PostgreSQL passed registration, login, northern job filtering, chatbot,
 Hebrew RTL and logout with no localStorage token. To repeat with a disposable
 development database: install Chromium using `npx playwright install chromium`,
 start the backend and Vite, then `npm run smoke` (optional CHROMIUM_PATH).
+
+Final enhancements: Tailwind is integrated alongside the responsive CSS;
+profile summary can be edited, education/experience/projects displayed,
+explicit junior and title/technology filters, optional local AI matching,
+and Google Sign-In (when configured) are available.

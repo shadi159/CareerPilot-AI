@@ -15,3 +15,9 @@ provider; the model must be provisioned locally as described in README.
 Unavailable model returns 503 rather than substituting a hidden score. Scores
 are uncalibrated heuristics, not hiring probabilities or eligibility judgments.
 Region, location, workplace and age filters apply before ranking.
+
+Final enhancements: ranking accepts technology/title query and conservative
+junior-title filters. Hybrid mode considers job title plus a bounded text
+excerpt. Experience and education mentions are extracted as evidence for
+manual review, not silently converted into mandatory criteria or inaccurate
+years-of-experience estimates; the score remains explicitly skill-based.

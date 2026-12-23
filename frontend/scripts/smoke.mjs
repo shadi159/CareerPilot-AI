@@ -17,9 +17,24 @@ try {
   await page.getByLabel('Password').fill('Synthetic-safe-password-2026');
   await page.getByRole('button',{name:'Create account'}).click();
   await page.getByRole('heading',{name:'Synthetic User'}).waitFor();
+  if(process.env.SMOKE_CV_PATH){
+    await page.locator('input[type=file]').setInputFiles(process.env.SMOKE_CV_PATH);
+    await page.getByRole('button',{name:'Upload CV',exact:true}).click();
+    await page.getByRole('button',{name:'Analyze',exact:true}).click();
+    await page.getByRole('button',{name:'Save & confirm profile'}).waitFor({timeout:120000});
+    for(const skill of await page.locator('.skill select').all())await skill.selectOption('confirmed');
+    await page.getByRole('button',{name:'Save & confirm profile'}).click();
+    await page.getByText('Reviewed profile ready').waitFor();
+  }
   await page.getByRole('button',{name:'Discover jobs'}).click();
   await page.getByRole('checkbox',{name:'North Israel only'}).check();
   await page.getByRole('button',{name:'Search',exact:true}).click();
+  if(process.env.SMOKE_CV_PATH){
+    await page.getByRole('button',{name:'Rank for my profile'}).click();
+    await page.getByRole('heading',{name:'Synthetic Python Developer'}).waitFor();
+    await page.getByRole('button',{name:'Learning plan',exact:true}).first().click();
+    await page.getByText('Full Stack Open',{exact:true}).waitFor();
+  }
   await page.getByRole('button',{name:'Career assistant'}).click();
   await page.getByRole('textbox',{name:'Ask a question in Hebrew or English'}).fill('Find jobs in Northern Israel');
   await page.getByRole('button',{name:'Send',exact:true}).click();
@@ -30,7 +45,7 @@ try {
   await page.getByRole('heading',{name:'התחברות'}).waitFor();
   assert.equal(await page.evaluate(()=>localStorage.length),0);
   assert.deepEqual(errors,[]);
-  console.log('Browser smoke passed: register, login, job filters, chat, Hebrew RTL, logout, no local storage');
+  console.log('Browser smoke passed: register, login, job filters, chat, Hebrew RTL, logout, no local storage'+(process.env.SMOKE_CV_PATH?', CV upload, worker analysis, profile review, matching, courses':''));
 } finally {
   await browser.close();
 }

@@ -18,6 +18,8 @@ NORTH_LOCATIONS = (
     "תל חי", "כרמיאל", "עכו", "נהריה", "טבריה", "עפולה", "מגדל העמק", "מחוז הצפון",
 )
 
+JUNIOR_TITLES = ("junior", "entry level", "entry-level", "graduate", "early career", "new grad", "ג׳וניור", "ג'וניור", "בוגר")
+
 router = APIRouter(prefix="/api/v1/jobs", tags=["Job discovery"],
                    dependencies=[Depends(get_current_user)])
 
@@ -41,13 +43,17 @@ def list_jobs(db: Session = Depends(get_db),
               location: Annotated[str, Query(max_length=100)] = "",
               workplace: Literal["remote", "hybrid", "onsite", "unknown"] | None = None,
               region: Literal["north_israel"] | None = None,
+              junior: bool = False,
               max_age_days: Annotated[int | None, Query(ge=1, le=365)] = None,
               limit: Annotated[int, Query(ge=1, le=100)] = 50,
               offset: Annotated[int, Query(ge=0, le=10000)] = 0):
     stmt = select(Job).where(Job.active.is_(True))
     if query:
         stmt = stmt.where(or_(Job.title.icontains(query, autoescape=True),
-                              Job.company.icontains(query, autoescape=True)))
+                              Job.company.icontains(query, autoescape=True),
+                              Job.description.icontains(query, autoescape=True)))
+    if junior:
+        stmt = stmt.where(or_(*(Job.title.icontains(term, autoescape=True) for term in JUNIOR_TITLES)))
     if location:
         stmt = stmt.where(Job.location.icontains(location, autoescape=True))
     if region == "north_israel":

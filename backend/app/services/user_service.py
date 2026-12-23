@@ -91,6 +91,10 @@ def authenticate_user(
         verify_password(password, DUMMY_PASSWORD_HASH)
         return None
 
+    if user.google_subject is not None:
+        verify_password(password, DUMMY_PASSWORD_HASH)
+        return None
+
     if not verify_password(password, user.password_hash):
         return None
 

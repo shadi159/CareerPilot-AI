@@ -42,3 +42,13 @@ def test_reviewed_owner_rankings(client,db_session):
     assert learning.headers["cache-control"]=="no-store"
     assert learning.json()["resources"][0]["covers"]==["react"]
     assert learning.json()["uncovered_skills"]==[]
+    response=client.post("/api/v1/chat",headers=owner["headers"],
+                         json={"message":"Find relevant jobs in north","analysis_id":requested.json()["id"]})
+    assert response.status_code==200 and response.json()["matches"]["items"][0]["score"]==100
+    response=client.post("/api/v1/chat",headers=owner["headers"],
+                         json={"message":"Find courses","analysis_id":requested.json()["id"],"job_id":job_id})
+    assert response.status_code==200 and response.json()["learning"]["resources"][0]["covers"]==["react"]
+    assert client.get(path+"/matches?workplace=hybrid&location=Haifa",headers=owner["headers"]).status_code==200
+    assert client.get("/api/v1/jobs?query=Python&workplace=unknown",headers=owner["headers"]).status_code==200
+    from uuid import uuid4
+    assert client.get(path+f"/jobs/{uuid4()}/learning",headers=owner["headers"]).status_code==404

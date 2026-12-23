@@ -41,3 +41,10 @@ def test_semantic_bad_vectors():
             return np.array([[0,0]]*len(texts))
     with pytest.raises(ValueError):
         semantic_scores(profile(),["Python"],Bad())
+
+def test_semantic_input_validation():
+    assert semantic_scores(profile(),[],Encoder())==[]
+    with pytest.raises(ValueError):semantic_scores(AnalysisResult(),["Python"],Encoder())
+    class Bad:
+        def encode(self,texts):return np.array([[1,0]])
+    with pytest.raises(ValueError):semantic_scores(profile(),["Python"],Bad())

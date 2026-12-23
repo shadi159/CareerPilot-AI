@@ -2,6 +2,7 @@
 
 from fastapi import (
     APIRouter,
+    Request,
     Depends,
     HTTPException,
     status
@@ -10,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security import create_access_token
+from app.core.rate_limit import enforce
 
 from app.schemas import (
     UserCreate,
@@ -41,8 +43,10 @@ router = APIRouter(
 )
 def register(
     user_data: UserCreate,
+    request: Request,
     db: Session = Depends(get_db)
 ):
+    enforce(db, request, "register", limit=10)
     try:
         return create_user(db, user_data)
 
@@ -61,8 +65,10 @@ def register(
 )
 def login(
     user_data: UserLogin,
+    request: Request,
     db: Session = Depends(get_db)
 ):
+    enforce(db, request, "login", limit=40, email=user_data.email)
     user = authenticate_user(
         db,
         user_data.email,

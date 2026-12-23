@@ -117,3 +117,6 @@ def test_reject_wrong_token_type():
     )
 
     assert decode_access_token(token) is None
+
+def test_reject_oversized_token():
+    assert decode_access_token("x"*8193) is None

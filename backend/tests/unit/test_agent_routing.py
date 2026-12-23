@@ -33,3 +33,8 @@ def test_local_classifier_uses_fixed_loopback_and_keeps_explicit_filter(monkeypa
             return Response()
     monkeypatch.setattr(router,"build_opener",lambda *args:Opener())
     assert local_plan("jobs in north").region=="north_israel"
+
+def test_explicit_topic_and_junior_filter():
+    p=rules("Find relevant Junior Python jobs in Northern Israel")
+    assert p.query=="Python" and p.junior and p.region=="north_israel"
+    assert rules("Update my CV").intent=="profile"

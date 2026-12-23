@@ -5,6 +5,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.http_security import HttpSecurity
 from app.core.database import get_db
 from fastapi import Request
 from fastapi.exceptions import RequestValidationError
@@ -18,6 +19,7 @@ from app.api.matching import router as matching_router
 from app.api.learning import router as learning_router
 from app.api.chat import router as chat_router
 from app.api.automation import router as automation_router
+from app.api.google_auth import router as google_router
 
 
 app = FastAPI(
@@ -25,6 +27,8 @@ app = FastAPI(
     description="AI-powered personal career assistant",
     version=settings.APP_VERSION
 )
+
+app.add_middleware(HttpSecurity)
 
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(
@@ -54,6 +58,7 @@ app.include_router(matching_router)
 app.include_router(learning_router)
 app.include_router(chat_router)
 app.include_router(automation_router)
+app.include_router(google_router)
 
 @app.get("/")
 def root():

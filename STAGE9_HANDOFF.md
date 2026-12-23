@@ -17,3 +17,8 @@ CV contents are sent to the planner. This is a narrow career assistant,
 not an unrestricted general-purpose chatbot. Local model planning has
 mock-based protocol tests; real Ollama execution needs a separately installed
 local runtime/model.
+
+Final enhancements: the planner respects explicit junior and recognized
+technology terms, returns curated resources for topic-specific course
+requests, and guides users to review a newly uploaded CV without silently
+changing their data.

@@ -1,11 +1,11 @@
 """Run from backend: python -m app.jobs.sync path/to/boards.json."""
 import argparse
-import json
 from pathlib import Path
 from app.core.database import SessionLocal
 from app.core.config import settings
 from app.automation.make_pull import fetch_through_make
-from .discovery import Board, fetch
+from .discovery import fetch
+from app.automation.job_refresh import load_boards
 from .repository import refresh
 
 def main():
@@ -15,9 +15,10 @@ def main():
     args = parser.parse_args()
     if args.via_make and (settings.MAKE_WEBHOOK_URL is None or settings.MAKE_WEBHOOK_KEY is None):
         parser.error("Configure MAKE_WEBHOOK_URL and MAKE_WEBHOOK_KEY in the local environment")
-    boards = [Board.model_validate(row) for row in json.loads(args.config.read_text(encoding="utf-8"))]
-    if len(boards) > 100:
-        parser.error("Maximum 100 boards per invocation")
+    try:
+        boards=load_boards(args.config)
+    except (ValueError,OSError):
+        parser.error("Invalid board configuration; use 1–20 unique boards")
     failed = False
     for board in boards:
         try:

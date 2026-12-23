@@ -43,7 +43,9 @@ def create_access_token(user_id: UUID) -> str:
         "sub": str(user_id),
         "iat": now,
         "exp": expires_at,
-        "type": "access"
+        "type": "access",
+        "iss": "careerpilot-ai",
+        "aud": "careerpilot-api"
     }
 
     return jwt.encode(
@@ -56,13 +58,17 @@ def create_access_token(user_id: UUID) -> str:
 def decode_access_token(token: str) -> UUID | None:
     """Validate an access token and return its user ID."""
 
+    if len(token) > 8192:
+        return None
     try:
         payload = jwt.decode(
             token,
             settings.JWT_SECRET_KEY.get_secret_value(),
             algorithms=[settings.JWT_ALGORITHM],
+            issuer="careerpilot-ai",
+            audience="careerpilot-api",
             options={
-                "require": ["sub", "iat", "exp", "type"]
+                "require": ["sub", "iat", "exp", "type", "iss", "aud"]
             }
         )
 

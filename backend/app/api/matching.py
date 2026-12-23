@@ -6,9 +6,10 @@ from pydantic import BaseModel
 from sqlalchemy import select, or_
 from sqlalchemy.orm import Session
 from app.api.dependencies import get_current_user
-from app.api.jobs import JobSummary, NORTH_LOCATIONS
+from app.api.jobs import JobSummary, NORTH_LOCATIONS, JUNIOR_TITLES
 from app.core.database import get_db
 from app.jobs.matching import compare_skills, combined_score, semantic_scores
+from app.jobs.requirements import RequirementSignals, requirement_signals
 from app.ml.semantic_extractor import ModelLoadingError
 from app.models import User, Job
 from app.schemas.analysis_result import AnalysisResult
@@ -24,6 +25,7 @@ class Match(BaseModel):
     semantic_similarity: float | None
     matched_skills: list[str]
     unconfirmed_or_missing_skills: list[str]
+    requirement_signals: RequirementSignals
 
 class MatchResults(BaseModel):
     profile_revision: int
@@ -49,6 +51,8 @@ def matches(analysis_id: UUID, response: Response, user: User = Depends(get_curr
             db: Session = Depends(get_db),
             region: Literal["north_israel"] | None = None,
             location: Annotated[str, Query(max_length=100)] = "",
+            query: Annotated[str, Query(max_length=100)] = "",
+            junior: bool = False,
             workplace: Literal["remote", "hybrid", "onsite", "unknown"] | None = None,
             max_age_days: Annotated[int | None, Query(ge=1, le=365)] = None,
             method: Literal["skills", "hybrid"] = "skills",
@@ -58,6 +62,10 @@ def matches(analysis_id: UUID, response: Response, user: User = Depends(get_curr
     stmt = select(Job).where(Job.active.is_(True))
     if region:
         stmt = stmt.where(or_(*(Job.location.icontains(city, autoescape=True) for city in NORTH_LOCATIONS)))
+    if query:
+        stmt=stmt.where(or_(Job.title.icontains(query,autoescape=True),Job.description.icontains(query,autoescape=True),Job.company.icontains(query,autoescape=True)))
+    if junior:
+        stmt=stmt.where(or_(*(Job.title.icontains(term,autoescape=True) for term in JUNIOR_TITLES)))
     if location:
         stmt = stmt.where(Job.location.icontains(location, autoescape=True))
     if workplace:
@@ -69,7 +77,7 @@ def matches(analysis_id: UUID, response: Response, user: User = Depends(get_curr
     truncated = len(candidates) > 100
     jobs = candidates[:100]
     try:
-        semantics = semantic_scores(profile, [job.title for job in jobs]) if method == "hybrid" else [None]*len(jobs)
+        semantics = semantic_scores(profile, [f"{job.title} {job.description[:1000]}" for job in jobs]) if method == "hybrid" else [None]*len(jobs)
     except (ModelLoadingError, ValueError, RuntimeError) as exc:
         raise HTTPException(503, "Local semantic matching unavailable; use skills mode or provision model") from exc
     items = []
@@ -78,7 +86,8 @@ def matches(analysis_id: UUID, response: Response, user: User = Depends(get_curr
         items.append(Match(job=JobSummary.model_validate(job),
             score=combined_score(comparison.coverage,semantic),
             mentioned_skill_coverage=comparison.coverage,semantic_similarity=semantic,
-            matched_skills=list(comparison.matched),unconfirmed_or_missing_skills=list(comparison.missing)))
+            matched_skills=list(comparison.matched),unconfirmed_or_missing_skills=list(comparison.missing),
+            requirement_signals=requirement_signals(job.description)))
     items.sort(key=lambda item: (item.score is not None, item.score or 0), reverse=True)
     return MatchResults(profile_revision=record.revision,method=method,candidates_evaluated=len(jobs),
                         truncated=truncated,items=items[:limit])
