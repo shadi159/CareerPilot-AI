@@ -13,7 +13,7 @@ from .rule_based_extractor import (
 )
 from .section_detector import detect_sections
 from .semantic_extractor import (
-    Encoder, SEMANTIC_MARGIN, SEMANTIC_THRESHOLD, default_encoder, infer_skills,
+    Encoder, SEMANTIC_MARGIN, SEMANTIC_THRESHOLD, default_encoder, infer_skills, candidates, ModelLoadingError,
 )
 from .skill_taxonomy import TAXONOMY_VERSION
 
@@ -32,12 +32,17 @@ def analyze_document(extraction: ExtractionResult, encoder: Encoder | None = Non
         raise UnsupportedLanguageError("Document language is unsupported.")
     sections = detect_sections(extraction.text)
     explicit = extract_skills(extraction, sections)
-    encoder = encoder or default_encoder()
-    try:
-        inferred = infer_skills(extraction, sections, explicit, encoder,
-                                threshold=SEMANTIC_THRESHOLD, margin=SEMANTIC_MARGIN)
-    except Exception as exc:
-        raise InferenceError("Local semantic inference failed.") from exc
+    semantic_attempted = next(candidates(extraction, sections), None) is not None
+    inferred = []
+    if semantic_attempted:
+        encoder = encoder or default_encoder()
+        try:
+            inferred = infer_skills(extraction, sections, explicit, encoder,
+                                    threshold=SEMANTIC_THRESHOLD, margin=SEMANTIC_MARGIN)
+        except ModelLoadingError:
+            raise
+        except Exception as exc:
+            raise InferenceError("Local semantic inference failed.") from exc
     inferred = inferred[:max(0, MAX_SKILLS_PER_PROFILE-len(explicit))]
     warnings = list(dict.fromkeys(w.code for w in extraction.warnings))
     missing = [kind for kind in ("skills","education","experience","projects")
@@ -59,9 +64,11 @@ def analyze_document(extraction: ExtractionResult, encoder: Encoder | None = Non
                         statistics=Statistics(character_count=extraction.character_count,
                             word_count=extraction.word_count,sections_detected=len(sections),
                             explicit_skills_count=len(explicit),inferred_skills_count=len(inferred))),
-        analysis_metadata=AnalysisMetadata(extraction_method=ExtractionMethod.HYBRID,
-                               taxonomy_version=TAXONOMY_VERSION,model_id=encoder.model_id,
-                               model_revision=encoder.revision),
+        analysis_metadata=AnalysisMetadata(
+            extraction_method=ExtractionMethod.HYBRID if semantic_attempted else ExtractionMethod.RULE_BASED,
+            taxonomy_version=TAXONOMY_VERSION,
+            model_id=encoder.model_id if semantic_attempted else None,
+            model_revision=encoder.revision if semantic_attempted else None),
     )
     for entries in (result.skills,result.education,result.experience,result.projects,
                     result.languages,result.certifications):

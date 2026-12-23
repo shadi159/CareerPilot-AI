@@ -16,6 +16,7 @@ from app.core.enums import (
 from app.models import Resume, ResumeAnalysis, ResumeProfile, OutboxEvent, User
 from app.services.extraction import extract_document, ExtractionError
 from app.ml.hybrid_analyzer import analyze_document, InferenceError, UnsupportedLanguageError
+from app.ml.semantic_extractor import ModelLoadingError
 
 
 class AnalysisNotFound(Exception): pass
@@ -186,6 +187,8 @@ def process_analysis(db:Session,analysis_id:UUID,encoder=None)->bool:
         failure=exc.code
     except UnsupportedLanguageError:
         failure=AnalysisErrorCode.UNSUPPORTED_LANGUAGE
+    except ModelLoadingError:
+        failure=AnalysisErrorCode.MODEL_LOADING_FAILED
     except InferenceError:
         failure=AnalysisErrorCode.MODEL_INFERENCE_FAILED
     except Exception:

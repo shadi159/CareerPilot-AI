@@ -41,6 +41,10 @@ _NEGATED = re.compile(r"\b(?:not|no|never|without|learning|interested in|plan to
 _ACTION = re.compile(r"\b(?:built|developed|implemented|created|designed|wrote|automated|collaborated|worked|explored|analyzed|tested|verified|integrated|maintained)\b|(?:פיתחתי|בניתי|מימשתי|כתבתי|ביצעתי|ניתחתי|שיתפתי|יצרתי|הטמעתי|עבדתי|בדקתי)", re.I)
 
 
+class ModelLoadingError(RuntimeError):
+    """Pinned offline model could not be loaded."""
+
+
 class Encoder(Protocol):
     model_id: str
     revision: str
@@ -53,7 +57,10 @@ class LocalEncoder:
     revision: str
 
     def encode(self, texts: list[str]) -> np.ndarray:
-        model = _load_model(self.model_id, self.revision)
+        try:
+            model = _load_model(self.model_id, self.revision)
+        except Exception as exc:
+            raise ModelLoadingError("Local model loading failed.") from exc
         prepared = [f"query: {text}" if self.model_id == E5 else text for text in texts]
         return model.encode(prepared, normalize_embeddings=True, convert_to_numpy=True,
                             batch_size=16, show_progress_bar=False)

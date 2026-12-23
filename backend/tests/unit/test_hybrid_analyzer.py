@@ -27,3 +27,18 @@ def test_unsupported_and_model_errors():
             raise RuntimeError("private failure")
     with pytest.raises(InferenceError,match="Local semantic inference failed"):
         analyze_document(ExtractionResult("docx","Projects\nBuilt an application to help people.",0),Broken())
+
+
+def test_rule_only_metadata_when_no_semantic_candidates():
+    text="Example Person\nSkills: Python"
+    _,result=analyze_document(ExtractionResult("docx",text,0),Encoder())
+    assert result.analysis_metadata.extraction_method=="rule_based"
+    assert result.analysis_metadata.model_id is None
+
+def test_missing_model_is_distinct_failure(monkeypatch):
+    from app.ml import semantic_extractor
+    def fail(*args):raise OSError("missing model files")
+    monkeypatch.setattr(semantic_extractor,"_load_model",fail)
+    text="Projects\nBuilt web endpoints to return JSON."
+    with pytest.raises(semantic_extractor.ModelLoadingError):
+        analyze_document(ExtractionResult("docx",text,0))
