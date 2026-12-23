@@ -13,7 +13,6 @@ from app.services.extraction import (
 )
 
 from unittest.mock import Mock, call
-from pathlib import Path
 
 from app.services.extraction.pdf_extractor import (
     _contains_hebrew,
@@ -533,16 +532,32 @@ class TestRealMultilingualPDF:
     @pytest.fixture(scope="class")
     @classmethod
     def multilingual_result(cls):
-        pdf_path = (
-            Path(__file__).resolve().parents[1]
-            / "fixtures"
-            / "pdf"
-            / "multilingual_cv.pdf"
-        )
-
-        assert pdf_path.is_file()
-
-        return extract_pdf_text(pdf_path.read_bytes())
+        # Build a synthetic, non-personal PDF on every fresh clone.
+        # MuPDF's HTML renderer uses its bundled fallback fonts and supports
+        # directional runs; no local Word document or font asset is committed.
+        with pymupdf.open() as document:
+            page = document.new_page()
+            page.insert_htmlbox(
+                pymupdf.Rect(40, 40, 555, 760),
+                """
+                <div dir="rtl" style="font-family:sans-serif">
+                מהנדס תוכנה<br>
+                בעל ניסיון בפיתוח מערכות תוכנה<br>
+                כישורים טכנולוגיים<br>
+                כישורים: Python, React, FastAPI<br>
+                ניסיון: 2023-2026<br>
+                השכלה: תואר ראשון בהנדסת תוכנה
+                </div>
+                <div dir="ltr">
+                Software Engineer<br>
+                Python Developer<br>
+                PostgreSQL and Docker<br>
+                test@example.com
+                </div>
+                """,
+            )
+            content = document.tobytes()
+        return extract_pdf_text(content)
 
     @pytest.mark.parametrize(
         "expected_text",
