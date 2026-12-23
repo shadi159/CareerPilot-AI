@@ -26,6 +26,7 @@ from evaluation.ground_truth_schema import (
     ReadingOrderSequence,
     RequiredPhrase,
     count_phrase_occurrences,
+    count_phrase_occurrences_on_pages,
     prepare_phrase_matching_text,
 )
 
@@ -3047,3 +3048,50 @@ class TestPhraseMatchingScope:
         serialized = document.model_dump(mode="json")
 
         assert serialized["schema_version"] == "2.0.0"
+
+
+class TestCrossPageMatching:
+    """Regression tests for structured page boundaries."""
+
+    @pytest.mark.parametrize("scope", ["whole_phrase", "substring"])
+    @pytest.mark.parametrize("mode", ["exact", "case_insensitive", "normalized"])
+    def test_cross_page_phrase_is_not_counted(self, scope, mode):
+        phrase = RequiredPhrase.model_validate(
+            make_phrase_data("Software Engineer", matching_mode=mode, matching_scope=scope)
+        )
+        assert count_phrase_occurrences_on_pages(("Software", "Engineer"), phrase) == 0
+        data = make_document_data(("Software", "Engineer"))
+        data["required_phrases"] = [phrase.model_dump()]
+        with pytest.raises(ValidationError, match="minimum occurrence count"):
+            DocumentGroundTruth.model_validate(data)
+
+    @pytest.mark.parametrize("scope", ["whole_phrase", "substring"])
+    def test_paragraph_break_on_same_page_is_not_page_boundary(self, scope):
+        phrase = RequiredPhrase.model_validate(
+            make_phrase_data("Software Engineer", matching_mode="normalized", matching_scope=scope)
+        )
+        assert count_phrase_occurrences_on_pages(("Software\n\nEngineer",), phrase) == 1
+        data = make_document_data(("Software\n\nEngineer",))
+        data["required_phrases"] = [phrase.model_dump()]
+        assert DocumentGroundTruth.model_validate(data).required_phrase_count == 1
+
+    def test_document_occurrences_are_summed_across_pages(self):
+        data = make_document_data(("Python Python", "", "Python"))
+        data["required_phrases"] = [make_phrase_data(min_occurrences=3)]
+        assert DocumentGroundTruth.model_validate(data).page_count == 3
+
+    def test_page_specific_phrase_cannot_borrow_occurrences(self):
+        data = make_document_data(("Python", "Python Python"))
+        data["required_phrases"] = [make_phrase_data(page_number=1, min_occurrences=2)]
+        with pytest.raises(ValidationError, match="minimum occurrence count"):
+            DocumentGroundTruth.model_validate(data)
+
+    def test_unannotated_document_uses_existing_text_without_guessing_boundaries(self):
+        data = make_document_data(("Software\n\nEngineer",))
+        data["pages"] = []
+        data["required_phrases"] = [make_phrase_data("Software Engineer", matching_mode="normalized")]
+        assert DocumentGroundTruth.model_validate(data).required_phrase_count == 1
+
+    def test_no_pages_to_count(self):
+        phrase = RequiredPhrase.model_validate(make_phrase_data())
+        assert count_phrase_occurrences_on_pages((), phrase) == 0

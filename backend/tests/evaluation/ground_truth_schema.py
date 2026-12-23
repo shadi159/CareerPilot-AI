@@ -1,8 +1,7 @@
 
 """Ground truth contracts for PDF extraction evaluation."""
 
-"""Ground truth contracts for PDF extraction evaluation."""
-
+from collections.abc import Iterable
 from enum import StrEnum
 from typing import Annotated, Literal, Self
 from app.core.enums import AnalysisErrorCode
@@ -587,6 +586,19 @@ def count_phrase_occurrences(
 
     raise ValueError("Unsupported phrase matching scope.")
 
+
+def count_phrase_occurrences_on_pages(
+    page_texts: Iterable[str],
+    phrase: RequiredPhrase,
+) -> int:
+    """Count independently on each page before normalization.
+
+    Page boundaries are structural, not inferred from newline sequences:
+    a paragraph break inside one page is not a page break.
+    """
+    return sum(count_phrase_occurrences(text, phrase) for text in page_texts)
+
+
 class DocumentGroundTruth(BaseModel):
     """Complete expected extraction data for a PDF document."""
 
@@ -834,7 +846,17 @@ class DocumentGroundTruth(BaseModel):
                         "document reference text."
                     )
 
-                reference_text = self.expected_text
+                if self.pages:
+                    occurrences = count_phrase_occurrences_on_pages(
+                        (page.expected_text for page in self.pages),
+                        phrase,
+                    )
+                else:
+                    # Without annotations the actual page boundaries are
+                    # unknown. Keep paragraph breaks meaningful.
+                    occurrences = count_phrase_occurrences(
+                        self.expected_text, phrase
+                    )
 
             else:
 
@@ -848,12 +870,9 @@ class DocumentGroundTruth(BaseModel):
                         "an unknown page."
                     )
 
-                reference_text = page.expected_text
-
-            occurrences = count_phrase_occurrences(
-                reference_text,
-                phrase,
-            )
+                occurrences = count_phrase_occurrences(
+                    page.expected_text, phrase
+                )
 
             if occurrences < phrase.min_occurrences:
                 raise ValueError(

@@ -151,7 +151,7 @@ class DatasetMetadata(BaseModel):
 
     font_styles: tuple[MetadataName, ...] = Field(
         max_length=MAX_FONT_STYLES,
-    )   
+    )
 
     producer: MetadataName
 
