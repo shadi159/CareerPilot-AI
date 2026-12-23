@@ -15,3 +15,12 @@ def test_conflicting_aliases_rejected():
     b=SkillDefinition("Beta","beta",SkillCategory.TOOLS,("same",))
     with pytest.raises(ValueError,match="Duplicate"):
         build_alias_index((a,b))
+
+def test_project_stack_and_applied_ml_terms():
+    from app.ml.rule_based_extractor import extract_skills
+    from app.ml.section_detector import detect_sections
+    from app.services.extraction import ExtractionResult
+    text="Skills: Vite, IoT, KerasCV, Sentiment Analysis, Graph Theory, Linear Algebra, Clustering, Stable Diffusion, Mixed Precision, XLA, N-grams, Feature Selection"
+    result=ExtractionResult("docx",text,0)
+    keys={s.normalized_name for s in extract_skills(result,detect_sections(text))}
+    assert keys=={"vite","iot","kerascv","sentiment_analysis","graph_theory","linear_algebra","clustering","stable_diffusion","mixed_precision","xla","n_grams","feature_selection"}

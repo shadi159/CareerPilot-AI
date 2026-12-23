@@ -28,7 +28,7 @@ class SkillDefinition:
     aliases: tuple[str, ...] = ()
 
 
-TAXONOMY_VERSION = "1.1.0"
+TAXONOMY_VERSION = "1.2.0"
 
 _RAW = {
     SkillCategory.PROGRAMMING_LANGUAGE: [
@@ -43,7 +43,7 @@ _RAW = {
         ("Node.js","node.js","NodeJS"),("Angular","angular"),("Vue.js","vue.js","VueJS"),
         ("FastAPI","fastapi"),("Flask","flask"),("Django","django"),
         ("Express.js","express.js","ExpressJS"),(".NET",".net","dotnet"),("ASP.NET","asp.net"),
-        ("Spring Boot","spring_boot"),("Tailwind CSS","tailwind_css","Tailwind"),
+        ("Spring Boot","spring_boot"),("Tailwind CSS","tailwind_css","Tailwind"),("Vite","vite"),
     ],
     SkillCategory.DATABASE: [
         ("PostgreSQL","postgresql","Postgres"),("MySQL","mysql"),("SQLite","sqlite"),
@@ -60,20 +60,25 @@ _RAW = {
         ("Machine Learning","machine_learning","ML","למידת מכונה"),("Deep Learning","deep_learning","למידה עמוקה"),
         ("NLP","nlp","Natural Language Processing","עיבוד שפה טבעית"),
         ("Computer Vision","computer_vision","ראייה ממוחשבת"),("PyTorch","pytorch"),("TensorFlow","tensorflow"),
-        ("Keras","keras","KerasCV"),("BERT","bert"),("Transformers","transformers"),
+        ("Keras","keras"),("KerasCV","kerascv"),("BERT","bert"),("Transformers","transformers"),
         ("RAG","rag","Retrieval Augmented Generation"),("LLM","llm","Large Language Models","LLMs"),
         ("MCP","mcp","Model Context Protocol"),("AI Agents","ai_agents","Agentic AI","סוכני AI"),
         ("Gemini","gemini"),("scikit-learn","scikit_learn","sklearn"),("Diffusion Models","diffusion_models"),
+        ("Sentiment Analysis","sentiment_analysis","ניתוח סנטימנט"),("Stable Diffusion","stable_diffusion"),
+        ("Feature Selection","feature_selection","בחירת מאפיינים"),("Clustering","clustering","אשכולות"),
+        ("Mixed Precision","mixed_precision"),("XLA","xla","Accelerated Linear Algebra"),
+        ("N-grams","n_grams","N-gram","Ngrams"),
         ("Artificial Intelligence","artificial_intelligence","AI","בינה מלאכותית"),
     ],
     SkillCategory.WEB_API: [
-        ("REST API","rest_api","REST APIs","RESTful API"),("GraphQL","graphql"),("WebSockets","websockets","Socket.io"),
+        ("REST API","rest_api","REST APIs","RESTful API"),("IoT","iot","Internet of Things"),("GraphQL","graphql"),("WebSockets","websockets","Socket.io"),
         ("OAuth","oauth"),("JWT","jwt"),("Webhooks","webhooks","Webhook"),
     ],
     SkillCategory.DATA_ANALYSIS: [
         ("NumPy","numpy"),("Pandas","pandas"),("SciPy","scipy"),("Data Analysis","data_analysis","ניתוח נתונים"),
         ("Statistics","statistics","Statistical Analysis","סטטיסטיקה"),("Data Mining","data_mining","כריית נתונים"),
         ("Image Processing","image_processing","עיבוד תמונה"),
+        ("Linear Algebra","linear_algebra","אלגברה לינארית"),("Graph Theory","graph_theory","תורת הגרפים"),
     ],
     SkillCategory.SOFTWARE_ENGINEERING: [
         ("Data Structures","data_structures","מבני נתונים"),("Algorithms","algorithms","אלגוריתמים"),

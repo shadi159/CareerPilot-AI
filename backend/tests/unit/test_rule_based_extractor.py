@@ -90,3 +90,42 @@ def test_date_precision_and_record_specific_technology():
     project=extract_projects(result,sections)[0]
     assert project.role=="Backend Developer" and project.url=="https://example.org/project"
     assert project.technologies==["react","postgresql"]
+
+def test_indented_pdf_project_descriptions_keep_title_boundaries():
+    text=("PROJECTS\n"
+          " Project Aurora\n"
+          "    Developed a Python service using Flask and PostgreSQL.\n"
+          "     with reliable error handling.\n"
+          " Project Birch\n"
+          "    Integrated React and Vite for browser rendering.\n"
+          "    99% uptime in synthetic test.\n"
+          "LANGUAGES\nEnglish: Fluent")
+    page=ExtractedPage(1,text,0,len(text))
+    result=ExtractionResult("pdf",text,0,1,(page,))
+    projects=extract_projects(result,detect_sections(text))
+    assert [p.name for p in projects]==["Project Aurora","Project Birch"]
+    assert projects[0].technologies==["python","flask","postgresql"]
+    assert projects[1].technologies==["react","vite"]
+    assert "reliable error handling" in projects[0].description
+    assert "99% uptime" in projects[1].description
+    for project in projects:
+        for ev in project.evidence:
+            assert ev.page==1 and text[ev.start_offset:ev.end_offset]==ev.text
+
+
+def test_unbulleted_action_sentence_is_not_a_project_title():
+    text=("Projects\nInventory Manager\nImplemented a Python service backed by PostgreSQL.\n"
+          "Dashboard\nBuilt a React frontend with Vite for fast local development.")
+    result=ExtractionResult("docx",text,0)
+    projects=extract_projects(result,detect_sections(text))
+    assert [p.name for p in projects]==["Inventory Manager","Dashboard"]
+    assert all(p.description for p in projects)
+
+def test_technical_communication_is_not_interpersonal_skill():
+    text=("Projects\nWeb application\nIntegrated WebSockets for live communication.\n"
+          "Implemented real-time communication.\nSkills\nCommunication")
+    result=ExtractionResult("docx",text,0)
+    skills={s.normalized_name:s for s in extract_skills(result,detect_sections(text))}
+    assert "websockets" in skills
+    assert len(skills["communication"].evidence)==1
+    assert skills["communication"].evidence[0].section=="skills"

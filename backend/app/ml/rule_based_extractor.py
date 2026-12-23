@@ -59,6 +59,12 @@ def extract_skills(result: ExtractionResult, sections: tuple[Section,...]) -> li
                 if any(a<y and x<b for x,y in urls):
                     continue
                 section=section_for_span(sections,a,b)
+                # A product's live/network communication is not evidence of
+                # the candidate's interpersonal communication skill.
+                if skill.normalized_name=="communication" and section!="skills":
+                    before=normalized.text[max(0,i-60):i]
+                    if re.search(r"\b(?:live|real[- ]time|network|interprocess|socket|serial|wireless|client[- ]server|machine[- ]to[- ]machine)\s+$",before):
+                        continue
                 if alias in {"go","c","ts","js","ml","ai"} and section not in {"skills","projects"}:
                     if alias=="go" and result.text[a:b]!="Go":continue
                     if alias!="go" and not result.text[a:b].isupper():continue
@@ -170,8 +176,17 @@ def _skill_keys(skills,evidence):
     )]
 
 
+_PROJECT_ACTION = re.compile(
+    r"^(?:co[- ]developed|built|created|developed|implemented|designed|deployed|enabled|"
+    r"integrated|analyzed|analysed|modeled|modelled|reduced|improved|wrote|tested|"
+    r"served|led|achieved|reached|maintained|פיתחתי|בניתי|מימשתי|יצרתי|ניתחתי|הטמעתי)\b",
+    re.I,
+)
+
+
 def extract_projects(result,sections):
     projects=[]
+    title_indent=0
     for line,ev in _lines(result,sections,"projects"):
         labeled=re.match(r"(?i)^(description|technologies|tech stack|role|url|תיאור|טכנולוגיות|תפקיד|קישור)\s*:\s*(.+)$",line)
         if projects and labeled:
@@ -183,12 +198,27 @@ def extract_projects(result,sections):
                 if _URL.fullmatch(value):p.url=value[:512]
             elif label in {"description","תיאור"}:p.description=value[:10000]
             if len(p.evidence)<20:p.evidence.append(ev)
-        elif line.startswith(("•","-","*")) and projects:
-            p=projects[-1]
-            p.description=((p.description or "")+"\n"+line.lstrip("•-* ").strip()).strip()[:10000]
-            if len(p.evidence)<20:p.evidence.append(ev)
-        elif len(line)<=150 and len(projects)<100:
-            projects.append(Project(name=line,evidence=[ev]))
+        else:
+            # Preserve the original indentation from the evidence offset. PDF
+            # layouts often omit bullet glyphs while still indenting descriptions.
+            line_start=result.text.rfind("\n",0,ev.start_offset)+1
+            prefix=result.text[line_start:ev.start_offset]
+            indent=len(prefix.expandtabs(4)) if not prefix.strip() else 0
+            body=bool(projects) and (
+                line.startswith(("•","-","*"))
+                or indent>=title_indent+2
+                or (len(line)>=30 and bool(_PROJECT_ACTION.match(line)))
+                or (projects[-1].description is not None and
+                    ((line[0].islower() and (len(line)>=60 or line.endswith((".",",",";")))) or (line[0].isdigit() and line.endswith("."))))
+                or len(line)>150
+            )
+            if body:
+                p=projects[-1]
+                p.description=((p.description or "")+"\n"+line.lstrip("•-* ").strip()).strip()[:10000]
+                if len(p.evidence)<20:p.evidence.append(ev)
+            elif len(line)<=150 and len(projects)<100:
+                projects.append(Project(name=line,evidence=[ev]))
+                title_indent=indent
     if projects:
         skills=extract_skills(result,sections)
         for project in projects:
