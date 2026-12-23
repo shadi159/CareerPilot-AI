@@ -18,3 +18,6 @@ workflow is visibly failed. The workflow stores no secret, CV, or user data.
 Only catalog counts/statuses are returned. It does not apply to jobs or
 send external messages. n8n import structure and API are tested; a manual
 run in the user's n8n instance needs its local setup and credential.
+
+**Updated preference:** Make is preferred. See [Make setup and outbound data
+flow](automation/MAKE_SETUP.md). n8n remains optional for local-only scheduling.
