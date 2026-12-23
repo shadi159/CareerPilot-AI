@@ -30,3 +30,31 @@ def test_create_list_and_get_analysis(client,db_session):
     assert result.headers["cache-control"]=="no-store"
     assert result.json()["status"]=="completed"
     assert result.json()["analysis_result"]["skills"][0]["normalized_name"]=="python"
+
+
+def test_profile_api_draft_confirm_restore(client,db_session):
+    owner=create_authenticated_user(client)
+    other=create_authenticated_user(client)
+    with pymupdf.open() as pdf:
+        pdf.new_page().insert_text((40,40),"Example Person\nSkills: Python")
+        data=pdf.tobytes()
+    uploaded=client.post("/api/v1/resumes",headers=owner["headers"],
+                         files={"file":("resume.pdf",data,"application/pdf")})
+    requested=client.post(f"/api/v1/resumes/{uploaded.json()['id']}/analyses",headers=owner["headers"])
+    path=requested.headers["location"]+"/profile"
+    assert client.get(path,headers=other["headers"]).status_code==404
+    assert client.get(path,headers=owner["headers"]).status_code==409
+    from uuid import UUID
+    assert process_analysis(db_session,UUID(requested.json()["id"]))
+    draft=client.get(path,headers=owner["headers"])
+    assert draft.status_code==200
+    profile=draft.json()
+    assert profile["review_status"]=="draft"
+    profile["profile_data"]["skills"][0]["review_status"]="confirmed"
+    updated=client.put(path,headers=owner["headers"],json={"revision":1,"profile_data":profile["profile_data"]})
+    assert updated.status_code==200 and updated.json()["revision"]==2
+    confirmed=client.post(path+"/confirm",headers=owner["headers"],json={"revision":2})
+    assert confirmed.status_code==200 and confirmed.json()["review_status"]=="reviewed"
+    assert client.delete(path+"?revision=1",headers=owner["headers"]).status_code==409
+    restored=client.delete(path+"?revision=3",headers=owner["headers"])
+    assert restored.status_code==200 and restored.json()["review_status"]=="draft"
