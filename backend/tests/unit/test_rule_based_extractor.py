@@ -1,0 +1,39 @@
+from app.ml.rule_based_extractor import (
+    extract_skills, extract_personal_info, extract_education, extract_languages,
+    extract_projects, extract_summary,
+)
+from app.ml.section_detector import detect_sections
+from app.services.extraction import ExtractionResult, ExtractedPage
+
+
+def test_explicit_skill_boundaries_and_evidence():
+    text="SKILLS\nJavaScript Java C++ C# Node.js Python\nhttps://github.com/python\nכישורים: פייתון"
+    result=ExtractionResult("docx",text,0)
+    sections=detect_sections(text)
+    skills=extract_skills(result,sections)
+    keys={s.normalized_name:s for s in skills}
+    assert set(keys)=={"javascript","java","c++","c#","node.js","python"}
+    assert len(keys["python"].evidence)==2
+    for s in skills:
+        for e in s.evidence:
+            assert result.text[e.start_offset:e.end_offset]==e.text
+
+
+def test_no_matching_across_pdf_pages():
+    text="Machine\n\nLearning"
+    result=ExtractionResult("pdf",text,0,2,(ExtractedPage(1,"Machine",0,7),ExtractedPage(2,"Learning",9,17)))
+    assert not extract_skills(result,detect_sections(text))
+
+
+def test_structured_fields_no_inventions():
+    text="Example Candidate\ncandidate@example.org\n+972 501234567\nPROFILE\nRecent graduate\nEDUCATION\nExample College — B.Sc. Software Engineering 2021-2026 GPA: 85/100\nPROJECTS\nProject Alpha\n• Developed a tool\nLANGUAGES\nHebrew: Native | English: Fluent"
+    result=ExtractionResult("docx",text,0)
+    s=detect_sections(text)
+    p=extract_personal_info(text,s)
+    assert p.full_name=="Example Candidate" and p.email=="candidate@example.org" and p.location is None
+    assert p.phone=="+972 501234567"
+    assert extract_summary(result,s).text=="Recent graduate"
+    edu=extract_education(result,s)[0]
+    assert edu.start_date=="2021" and edu.end_date=="2026" and edu.grade.value==85
+    assert extract_projects(result,s)[0].description=="Developed a tool"
+    assert {l.language_code:l.proficiency for l in extract_languages(result,s)}=={"he":"native","en":"fluent"}
