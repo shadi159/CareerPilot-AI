@@ -1,159 +1,256 @@
-# CareerPilot-AI
-An AI-powered career assistant that combines deep learning, NLP, intelligent automation, CV analysis, job matching, and personalized learning recommendations.
+# CareerPilot AI
 
-## Stage 5 — CV Parsing & NLP
+**A local-first, AI-powered career assistant for resume analysis, explainable job matching, and personalized skill development.**
 
-The backend extracts text from PDF and DOCX, detects English, Hebrew and mixed
-documents, preserves original evidence offsets, extracts explicit skills using a
-versioned taxonomy, and generates conservative inferred skill suggestions with a
-local multilingual transformer. Uploaded documents and original analysis results
-are immutable; users review and edit a separate versioned profile.
+[![CareerPilot CI](https://github.com/shadi159/CareerPilot-AI/actions/workflows/ci.yml/badge.svg)](https://github.com/shadi159/CareerPilot-AI/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React-TypeScript-61DAFB?logo=react&logoColor=black)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-316192?logo=postgresql&logoColor=white)
 
-### Local setup (Python 3.12, x64 CPU)
+CareerPilot combines natural language processing, multilingual deep learning, a job catalog, and automation to turn a CV into an actionable career-development plan. It identifies skills with supporting evidence, allows the user to review and correct the profile, ranks open positions, and recommends learning resources for the gaps.
 
-1. Copy `.env.example` to `.env` and set a strong JWT secret and a local database
-   password. Never commit `.env`.
-2. From the repository root run `docker compose up -d postgres valkey`.
-3. From `backend` activate the Python 3.12 virtual environment, then run:
-   `python -m pip install -r requirements-dev.txt`, `alembic upgrade head`,
-   and `alembic check`.
-4. Provision the selected public model **once** while online (weights only,
-   not resume data):
-   ```shell
-   python -c "from huggingface_hub import snapshot_download; snapshot_download(repo_id='intfloat/multilingual-e5-small', revision='614241f622f53c4eeff9890bdc4f31cfecc418b3')"
-   ```
-   Set `HF_HUB_OFFLINE=1` and `HF_HUB_DISABLE_TELEMETRY=1` for runtime.
-   In PowerShell: `$env:HF_HUB_OFFLINE='1'; $env:HF_HUB_DISABLE_TELEMETRY='1'`.
-   The application only loads the pinned model from the local cache, with remote
-   model code disabled. If weight loading fails for a semantic request, the
-   analysis fails safely rather than pretending rules are model inference.
-5. Run these commands in three separate terminal sessions from `backend`:
-   ```shell
-   uvicorn app.main:app --reload
-   celery -A app.automation.celery_app:celery_app worker --pool=prefork --concurrency=1 --loglevel=INFO
-   python -m app.automation.dispatcher
-   ```
-   Use Linux/WSL for the prefork worker (the reference runtime, which supports
-   Celery worker time limits). Native Windows development can use
-   `--pool=solo` for a local smoke test, but worker hard time limits are not
-   guaranteed there. The independent dispatcher still marks stale database
-   records as timed out. If using WSL, make sure its worker can access the
-   PostgreSQL and Valkey addresses configured in its environment and provision
-   weights in that worker's cache.
+The system supports **English and Hebrew**, including a right-to-left interface. Its core workflow runs locally without paid AI APIs.
 
-### Authenticated API
+## Features
 
-- `POST /api/v1/resumes/{resume_id}/analyses` — 202 Accepted, Location header;
-  atomically records a pending analysis and an outbox message.
-- `GET /api/v1/resumes/{resume_id}/analyses` — metadata-only history.
-- `GET /api/v1/analyses/{analysis_id}` — status, safe errors, and completed result.
-- `GET /api/v1/analyses/{analysis_id}/profile` — draft or reviewed profile.
-- `PUT /api/v1/analyses/{analysis_id}/profile` — JSON `revision` and
-  `profile_data`; mark amended skills as user-corrected or user-provided.
-- `POST /api/v1/analyses/{analysis_id}/profile/confirm` — JSON `revision`;
-  confirm/reject each skill first so no inferred skill is silently approved.
-- `DELETE /api/v1/analyses/{analysis_id}/profile?revision=N` — restore the AI
-  draft, deliberately preserving the original analysis.
+| Capability | What it does |
+| --- | --- |
+| CV upload and analysis | Parses PDF and DOCX, detects English/Hebrew/mixed-language documents, and extracts education, projects, experience, skills, and available contact details. |
+| Hybrid NLP and deep learning | Combines explicit skill extraction using taxonomy v1.2.0 with conservative suggestions from the pinned multilingual E5 transformer. Evidence is retained; suggestions require human review. |
+| Profile review | Keeps the original analysis immutable while providing an editable, revisioned professional profile. |
+| Job discovery | Automatically synchronizes seven configured public Greenhouse/Ashby boards. A directory of 16 discovery sources includes LinkedIn, HireMeTech, AllJobs, NVIDIA, Google, Microsoft, and other major employers. |
+| Explainable matching | Filters active catalog entries by location, northern Israel, workplace, posting age, junior title, and technology/title keywords; ranks results by confirmed skills or optional local AI similarity. |
+| Learning recommendations | Identifies unconfirmed skill mentions in a selected job and maps them to curated, free-to-read courses, tutorials, Make Academy, AI Agents, and MCP resources. A standalone searchable course catalog is available. |
+| Bilingual career assistant | Uses grounded, typed queries against the job catalog, profile matches, and course resources. Optional local Ollama planning is available. |
+| Automation | Scheduled job refresh through direct public APIs, the preferred authenticated Make workflow, or optional local n8n. |
+| Security and privacy | Argon2id password hashing, signed JWTs, rate limits, upload restrictions, ownership checks, no-store analysis responses, and optional Google Sign-In. |
 
-Every endpoint requires an active authenticated owner; other users receive 404.
-Conflicting active analyses, stale profile revisions, and invalid lifecycle
-transitions return 409. Analysis data responses are marked no-store.
+## Architecture
 
-### Reliability and limits
-
-Queue messages contain only the analysis UUID. PostgreSQL is authoritative;
-the dispatcher claims outbox events using row locks, retries failed publication,
-and recovers stale leases. Worker deliveries are idempotent. Pending records
-expire after 30 minutes, processing after five minutes. A delayed worker cannot
-replace a recovered result. Original file size is limited to 10 MiB, PDF page
-count to 50, extracted text to 100,000 characters, analysis history to 10 per
-resume, and structured results to 1 MiB / 500 skills.
-
-Evidence is always from the original extracted text (with a PDF page when
-available); DOCX has no reliable rendered page boundaries. Image-only and
-encrypted documents are rejected, not OCR-ed. Arbitrary PDF layouts may produce
-quality warnings; geometry is used only when a conservative reading-order
-override preserves the same characters. Explicit and inferred skills are distinct;
-similarity scores are not probabilities. The initial semantic taxonomy covers
-six broad concepts and does not infer a specific language/framework from vague
-descriptions. User edits never overwrite the original output.
-
-### Verification
-
-Run `pytest -q -W error --cov=app --cov-branch --cov-report=term-missing --cov-fail-under=95` against
-the dedicated test database `careerpilot_test_db`. To explicitly include the
-real local model smoke test, set `RUN_LOCAL_MODEL_TESTS=1` and offline cache
-environment variables first. No personal CVs, raw training data, fonts or model
-weights are included in Git. E5-small is MIT licensed; MiniLM is Apache-2.0 licensed. The synthetic bilingual model comparison is
-documented in [backend/evaluation/SEMANTIC_BENCHMARK.md](backend/evaluation/SEMANTIC_BENCHMARK.md).
-
-For a real broker/worker smoke, create a **disposable** database named
-`careerpilot_stage5_smoke`, configure `POSTGRES_DB` accordingly in all sessions,
-apply migrations, start a local Valkey and Celery worker, and run
-`python -m evaluation.smoke_async` from backend. It uses a generated sample,
-publishes a UUID-only task through the broker, waits for the completed bilingual
-analysis and profile, then removes the synthetic user.
-
-The PDF evaluation suite also runs against a user-supplied local manifest with
-isolated splits, producing only anonymized document IDs and aggregate metrics.
-From backend, set `PYTHONPATH=tests` (PowerShell: `$env:PYTHONPATH='tests'`) and run:
-
-```shell
-python -m evaluation.benchmark_pdf
-python -m evaluation.run_dataset path/to/local/dataset --split held_out
+```mermaid
+flowchart TD
+    U["React + TypeScript UI"] --> A["FastAPI REST API"]
+    A --> DB[("PostgreSQL")]
+    A --> O["Transactional outbox"]
+    O --> D["Dispatcher"]
+    D --> Q["Valkey broker"]
+    Q --> W["Celery worker"]
+    W --> P["PDF / DOCX parsing + NLP"]
+    P --> E["Offline multilingual E5"]
+    W --> DB
+    S["Public ATS / Make / n8n"] --> J["Validated job refresh"]
+    L["Verified employer leads"] --> J
+    J --> DB
+    A --> M["Skill matching + course recommendations"]
+    M --> DB
+    U --> C["Bilingual career assistant"]
+    C --> A
 ```
 
-Six generated reference cases include English, Hebrew, mixed, multi-column,
-multi-page with a blank page, and an invalid document. The initial benchmark
-reported 100% expected-status/error/warning agreement, 100% required phrase
-recall, 0.625% mean character error rate and 0% word error rate. These are
-small synthetic tests, not production-level accuracy guarantees.
+CV inference and matching use local data. Broker messages contain only the analysis UUID; CV contents, JWTs, passwords, and account data are not sent to Make or external AI services.
 
-See [Stage 5 technical handoff](STAGE5_HANDOFF.md) for the implementation
-and verified test results before beginning the next stage.
+### Technology stack
 
-## Stage 6 — Job Discovery
+- **Frontend:** React, TypeScript, Vite, Tailwind CSS, responsive English/Hebrew interface
+- **Backend:** Python 3.12, FastAPI, SQLAlchemy, Pydantic, Alembic
+- **NLP / ML:** PyMuPDF, python-docx, language detection, PyTorch, sentence-transformers, multilingual E5-small
+- **Storage / background processing:** PostgreSQL, Valkey, Celery, transactional outbox
+- **Automation:** Make (preferred), Greenhouse and Ashby APIs, optional n8n
+- **Quality / deployment:** pytest, Vitest, Playwright, GitHub Actions, Docker Compose, local Kubernetes manifests
 
-See [public ATS configuration and job catalog API](STAGE6_HANDOFF.md).
+## Getting started
 
-## Stage 7 — AI Matching Engine
+**Requirements:** Git, Docker Engine / Docker Desktop with Compose, and an x64 CPU environment. For native development, Python 3.12 and Node.js 22 are also required. No paid AI API key is needed.
 
-See [matching scoring and API](STAGE7_HANDOFF.md).
+### Option A — Full local application with Docker Compose
 
-## Stage 8 — Skill Gap & Courses
+Clone the repository and create a private environment file:
 
-See [learning plan API and catalog](STAGE8_HANDOFF.md).
+```bash
+git clone https://github.com/shadi159/CareerPilot-AI.git
+cd CareerPilot-AI
+cp .env.example .env
+```
 
-## Stage 9 — AI Agent & Chatbot
+In PowerShell, use `Copy-Item .env.example .env` instead of `cp`. Edit `.env` and choose a strong, unique database password and JWT secret (at least 32 random bytes). Never commit this file.
 
-See [bilingual assistant API](STAGE9_HANDOFF.md).
+Build and provision the pinned public embedding model once:
 
-## Stage 10 — n8n Automation
+```bash
+docker compose --profile app build
+docker compose --profile app run --rm -e HF_HUB_OFFLINE=0 backend python -c "from huggingface_hub import snapshot_download; snapshot_download(repo_id='intfloat/multilingual-e5-small', revision='614241f622f53c4eeff9890bdc4f31cfecc418b3')"
+docker compose --profile app up -d
+```
 
-See [daily job refresh workflow](STAGE10_HANDOFF.md).
+Open **[http://localhost:8080](http://localhost:8080)**. The API is available at [http://localhost:8000/docs](http://localhost:8000/docs).
 
-## Stage 11 — Web frontend
+The migration container runs before the application, worker, and dispatcher. The frontend serves the API through a same-origin reverse proxy. See [deployment instructions](STAGE12_HANDOFF.md) for local Kubernetes, model provisioning, and configuration.
 
-See [React dashboard setup](STAGE11_HANDOFF.md).
+### Option B — Native development
 
-## Stage 12 — Deployment
+From the repository root, create and configure `.env` as above and start the databases:
 
-See [local Compose and Kubernetes setup](STAGE12_HANDOFF.md). No paid service required.
+```bash
+docker compose up -d postgres valkey
+```
 
-## Final security and Google sign-in
+From `backend`, create and activate a Python 3.12 virtual environment, then:
 
-See [security controls, local Google setup and verification](SECURITY.md).
-Password storage uses Argon2id; SHA-256 is used where appropriate for integrity
-and HMAC signatures, not as a fast substitute for password hashing.
+```bash
+python -m pip install -r requirements-dev.txt
+python -m alembic upgrade head
+python -m alembic check
+python -c "from huggingface_hub import snapshot_download; snapshot_download(repo_id='intfloat/multilingual-e5-small', revision='614241f622f53c4eeff9890bdc4f31cfecc418b3')"
+```
 
-See [final project handoff and verified results](FINAL_HANDOFF.md) for stage
-commits, test results, local startup instructions and outstanding live checks.
+After provisioning, set `HF_HUB_OFFLINE=1` and `HF_HUB_DISABLE_TELEMETRY=1` in the backend/worker environment. For PowerShell:
 
-### Expanded job discovery
+```powershell
+$env:HF_HUB_OFFLINE='1'
+$env:HF_HUB_DISABLE_TELEMETRY='1'
+```
 
-The job dashboard includes free discovery links to LinkedIn, HireMeTech,
-AllJobs and major employer career sites. Verified public listings can
-be imported without paid APIs; see [expanded sources and course workflow](LEAD_SOURCES.md).
-The existing public ATS / Make synchronization remains unchanged.
+Start the following in **three separate terminals** from `backend`, with the same environment and activated virtual environment:
 
-For the local resume parsing regression and synthetic QA procedure, see [CV validation](CV_VALIDATION.md).
+```bash
+uvicorn app.main:app --reload
+```
+
+```bash
+celery -A app.automation.celery_app:celery_app worker --pool=prefork --concurrency=1 --loglevel=INFO
+```
+
+```bash
+python -m app.automation.dispatcher
+```
+
+Linux/WSL2 is the reference worker runtime. On native Windows, `--pool=solo` can be used for local smoke testing, but Celery hard time limits are not guaranteed. If using WSL, ensure its worker can reach the configured PostgreSQL/Valkey services and that the model is cached in that environment.
+
+In a fourth terminal, from `frontend`:
+
+```bash
+npm ci
+npm run dev
+```
+
+Open the local URL printed by Vite, typically [http://localhost:5173](http://localhost:5173).
+
+## Job discovery and automation
+
+From `backend`, refresh the configured public boards directly:
+
+```bash
+python -m app.jobs.sync job_boards.example.json
+```
+
+Or, after configuring the Make scenario and private webhook credentials:
+
+```bash
+python -m app.jobs.sync job_boards.example.json --via-make
+```
+
+With the Compose application profile, the equivalent command from the root is:
+
+```bash
+docker compose --profile app run --rm backend python -m app.jobs.sync job_boards.example.json
+```
+
+Add `--via-make` if using Make. Make Free was activated and tested against two live ATS endpoints; its free-plan credit limits apply. Direct sync does not require a Make account. Scheduling is configured on the local host.
+
+### Additional job sources
+
+The dashboard's 16 source links provide discovery through employer career pages and job sites. They are **not** an assertion that all such websites provide unrestricted, free APIs or are automatically scraped. Verified public employer postings can be imported from these sources:
+
+```bash
+python -m app.jobs.import_leads verified-leads.json --validate-only
+python -m app.jobs.import_leads verified-leads.json
+```
+
+The importer requires an official posting URL and verified publication date, preserves stable identity, and avoids treating imports as newly posted jobs. See [source coverage and the lead JSON format](LEAD_SOURCES.md). The system does not bypass premium access or submit applications automatically.
+
+## Matching methodology
+
+1. Upload a CV and wait for the asynchronous analysis.
+2. Review and confirm or reject the extracted skill evidence.
+3. Filter the active job catalog, then rank the bounded candidate set.
+4. Open a job's learning plan to explore unconfirmed skill mentions.
+
+In skills mode, the match score is the fraction of recognizable job skill mentions confirmed in the profile. In hybrid mode, the score combines **80% skill coverage** and **20% clipped cosine similarity** using the local multilingual E5 model. Unknown coverage is not fabricated. Skills in a job description are not always mandatory requirements, and similarity scores are **not hiring probabilities or proof of eligibility**.
+
+## Validation
+
+Latest local verification (24 December 2026, CV parsing update, [commit 9907c58](https://github.com/shadi159/CareerPilot-AI/commit/9907c5892225e5cd3b63ebfa4b5f842193c46509)):
+
+| Test | Result |
+| --- | --- |
+| Backend regression including actual offline E5 model | **1,292 passed, 0 skipped** |
+| Frontend | **4 Vitest tests passed**, TypeScript and production Vite build successful |
+| Real localhost E2E | Browser-based login, CV upload, queued analysis, review, matching, learning recommendations, logout; passed |
+| Resume QA | Two private PDF resumes and a synthetic DOCX validated; project grouping, descriptions, and skill taxonomy improved |
+| Public ATS | All **7** configured boards verified; **224** live entries returned at the time of testing |
+| GitHub Actions | [Backend and frontend CI passed](https://github.com/shadi159/CareerPilot-AI/actions/runs/51457318316) |
+
+The previous full-project coverage baseline was 95.48% combined statement/branch coverage; see [final handoff](FINAL_HANDOFF.md) for that historical measurement and security verification. The latest regression count above is not a new coverage measurement.
+
+Run the tests using a dedicated disposable PostgreSQL database named `careerpilot_test_db`, with credentials set in the environment:
+
+```bash
+cd backend
+python -m pytest -q -W error
+```
+
+Set `RUN_LOCAL_MODEL_TESTS=1` with the pinned weights cached and offline runtime configured to include the real model smoke test. For coverage, use:
+
+```bash
+python -m pytest -q -W error --cov=app --cov-branch --cov-report=term-missing
+```
+
+From `frontend`:
+
+```bash
+npm ci
+npm run test
+npm run build
+```
+
+For the browser smoke test, install Chromium with `npx playwright install chromium`, start the disposable backend and Vite, and run `npm run smoke`. See [CV validation](CV_VALIDATION.md), [frontend smoke instructions](STAGE11_HANDOFF.md), and the [semantic benchmark](backend/evaluation/SEMANTIC_BENCHMARK.md) for reproducibility. Personal CVs, credentials, and model weights are not included in Git.
+
+## Security and scope
+
+- Passwords are stored with **Argon2id**; SHA-256 is used for integrity and HMAC signatures, not as a fast substitute for password hashing.
+- Google Sign-In is optional. Configure a free Web OAuth client ID and authorized local origin as documented in [SECURITY.md](SECURITY.md). Cryptographic and adversarial token tests passed; actual account sign-in still requires local client configuration.
+- Keep CVs on encrypted local storage. Raw resume contents in PostgreSQL are not application-layer encrypted. Do not expose the local service publicly without TLS, secret management, backups, and a production security review.
+- The local MVP does not claim perfect CV extraction, OCR of image-only documents, unrestricted web scraping, exhaustive course search, autonomous applications, or a production cloud deployment. Optional certificates, compute, and third-party services may have separate terms.
+
+## Project structure
+
+```text
+CareerPilot-AI/
+├── backend/          API, database, NLP, ML, jobs, agent, migrations and tests
+├── frontend/         React / TypeScript dashboard and frontend tests
+├── automation/       Make setup and optional n8n workflow
+├── deployment/       Local Kubernetes manifests
+├── .github/          GitHub Actions CI
+├── docker-compose.yml
+├── .env.example
+└── README.md
+```
+
+## Technical documentation
+
+| Topic | Documentation |
+| --- | --- |
+| CV parsing, evidence, asynchronous processing, reliability | [Stage 5 handoff](STAGE5_HANDOFF.md), [CV validation and regression case study](CV_VALIDATION.md) |
+| Public job discovery and verified employer lead imports | [Stage 6 handoff](STAGE6_HANDOFF.md), [Expanded sources and learning](LEAD_SOURCES.md) |
+| Explainable AI matching | [Stage 7 handoff](STAGE7_HANDOFF.md) |
+| Skill gaps and learning resources | [Stage 8 handoff](STAGE8_HANDOFF.md) |
+| Bilingual agent and optional local LLM | [Stage 9 handoff](STAGE9_HANDOFF.md) |
+| Automation | [Make setup](automation/MAKE_SETUP.md), [Stage 10 n8n handoff](STAGE10_HANDOFF.md) |
+| UI and frontend | [Stage 11 handoff](STAGE11_HANDOFF.md) |
+| Local deployment | [Stage 12 handoff](STAGE12_HANDOFF.md) |
+| Security, Google configuration, verification | [Security](SECURITY.md), [Final MVP handoff](FINAL_HANDOFF.md) |
+
+---
+
+Developed by [Shadi Alkeesh](https://github.com/shadi159).
