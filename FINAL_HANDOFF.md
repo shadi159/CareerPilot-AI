@@ -1,0 +1,104 @@
+# CareerPilot AI — final local MVP handoff (24 Dec 2026)
+
+All twelve planned stages have their implementation in the repository. This
+handoff covers stages 6–12 and final security hardening, following the Stage 5
+handoff. It is a local-first MVP, not a claim of a deployed production service
+or perfect model accuracy.
+
+## Implemented and pushed
+
+| Stage | Commit | Deliverable |
+|---|---|---|
+| 6 Job discovery | `e30a032` | Public Greenhouse/Ashby ATS boards, stable job IDs, transactional refresh, age/region/workplace filters and posting links |
+| 7 AI matching | `b949f3b` | Confirmed skill coverage, optional pinned local multilingual semantic ranking, explainable gaps |
+| 8 Learning | `713a897` | Curated free-to-read course/tutorial recommendations mapped to skills |
+| 9 Agent & chatbot | `e24b887` | Bilingual typed intent routing, grounded job/match/course reads, optional local Ollama planner |
+| 10 Automation | `007de4b` | Local n8n refresh workflow (optional) and operator-only endpoint |
+| 11 Frontend | `96a192a` | React/TypeScript responsive bilingual UI and browser smoke |
+| Preferred Make automation | `b1a2cd0` | Outgoing authenticated Make webhook, source filtering, validated results, no inbound public access |
+| 12 Deployment | `7f2012e` | Compose app profile, local Kubernetes resources, migration/model provision/refresh jobs, CI |
+| Final features & security | `aae7e1e` | Google sign-in, nonce and rate protection, JWT hardening, bounded requests, dependency upgrades, Tailwind, query/junior/learning/profile UI enhancements |
+
+All changes above are on main; commit messages describe the work, and the
+commits were authored under the repository owner's GitHub identity. No API
+key, real user CV, model weights, or account password was committed.
+
+## Verified results
+
+| Check | Result |
+|---|---|
+| Backend full regression (Python 3.12.16, dedicated PostgreSQL 16.2) | **1,269 passed, 0 skipped, 95.48% combined statement/branch coverage**; 95% gate passed. Real pinned multilingual E5 smoke included. |
+| Coverage breakdown | 96.58% statements, 91.14% branches |
+| Frontend | TypeScript compile and production Vite build successful, **4 Vitest tests passed** |
+| Real asynchronous E2E | PostgreSQL 16.2 + Valkey 8.1.0 + Celery prefork + dispatcher + actual offline E5 multilingual synthetic CV analysis, profile persisted; passed |
+| Real Chromium browser E2E | Registration/login, synthetic CV upload, real queued analysis, review/confirmation, northern job filters, matching, course recommendation, chat, Hebrew RTL, sign-out, no localStorage token; passed |
+| Alembic | Full fresh migration to `318f2b03de44`; model/schema no-drift check passed |
+| Compose | Official Docker Compose `--profile app config --quiet` passed |
+| Kubernetes | kubeconform strict schema validation: **20/20 resources valid**, none skipped; no running cluster claimed |
+| Public ATS | Live Greenhouse and Ashby endpoint smoke: 182 and 6 open listings respectively at verification time; exact counts vary |
+| Security static scan | Bandit: **0 findings** over 4,641 server-code lines |
+| Python dependency audit | 35 reported advisories in filelock/setuptools fixed by upgrading to 4.3.0/84.1.0; re-audit returned no known vulnerabilities for audited packages. CPU wheel torch 2.15.0+cpu was not found in PyPI audit, so base torch 2.15.0 was queried separately and had no reported vulnerabilities. pip check clean. |
+| Frontend dependency audit | npm audit: **0 known vulnerabilities** (all dependency types) |
+| Secrets and personal files | Scanned 291 historical Git blobs for common private keys, GitHub, Google OAuth, AWS and OpenAI key patterns; **0 matches**; no tracked PDF/DOCX/key/model-weight extension. Pattern scanning is not proof of absence of every secret. |
+| GitHub Actions | Stage 12 [run 51447311127](https://github.com/shadi159/CareerPilot-AI/actions/runs/51447311127) succeeded. Final code [run 51449663996](https://github.com/shadi159/CareerPilot-AI/actions/runs/51449663996) completed successfully (backend and frontend). |
+
+The Google tests verify cryptographic signing through Google's ID-token
+verification library using generated RSA certificates, including invalid
+signatures, wrong issuer/audience, expiration, replay, origin mismatch,
+unverified e-mail, and password-account collision. JWT tampering, password
+salt/hash behavior, brute force throttling, authorization, invalid uploads,
+request limits, no-store, and SQL query escaping are tested. See
+[SECURITY.md](SECURITY.md), which distinguishes hashing, signed JWTs and actual
+encryption. No audit can certify the absence of all vulnerabilities.
+
+## Start on the owner's Windows computer
+
+1. Do not overwrite any unsaved local work. In the repository run
+   `git status --short`, then `git pull --ff-only origin main` only if the
+   checkout is clean (or save existing work first).
+2. Verify the local `.env` contains the existing DB credentials and a
+   strong random JWT secret. Do not commit it; new Google/Make settings are
+   optional. See .env.example.
+3. Follow [STAGE12_HANDOFF.md](STAGE12_HANDOFF.md): build the Compose app
+   profile, provision the free pinned model, and start it. Open
+   http://localhost:8080. Existing Stage 5 backend-only development commands
+   still work.
+4. The preferred Make workflow uses authenticated outbound HTTPS to Make,
+   not a public callback into this computer. Follow
+   [Make setup](automation/MAKE_SETUP.md) once the owner's free Make
+   account is signed in. Direct local ATS sync works even without Make.
+5. Set up the optional free Google Web OAuth client ID and exact origin
+   as explained in [SECURITY.md](SECURITY.md). No paid APIs or client secret
+   required. Actual sign-in must be tested against the configured client.
+
+## Outstanding live verification / scope
+
+- Actual Make account sign-in encountered Google's personal authentication
+  step. No Make subscription was purchased or scenario activated. A
+  Make webhook must be configured in the owner's free account; direct sync
+  remains an equivalent no-cost local alternative. The free-plan quota
+  applies to Make operations; never enable a paid plan.
+- Real Google account login is intentionally disabled until the user
+  configures their own Google web OAuth client ID and authorized origin.
+  The backend/SDK path and cryptographic verification were tested without
+  collecting live Google credentials.
+- Docker and Kubernetes configurations were validated, but a local Docker
+  daemon/cluster was not available for image builds and live rollout.
+  Reference runtime was Linux/Python 3.12/PostgreSQL 16.2; original Windows
+  checkout and its PostgreSQL 17 container have not been altered.
+- Optional Ollama planner was tested against a mocked local protocol;
+  actual local qwen2.5:3b runtime needs installation/provisioning.
+- The free course catalog is deliberately curated and not an exhaustive
+  live search of every educational site. ATS coverage is limited to
+  configured supported public boards; no premium job access or LinkedIn
+  scraping. Match scores are heuristic, not proof of eligibility. OCR,
+  arbitrary PDF layouts, advanced autonomous agent planning, persistent
+  agent memory and automatic applications are outside this local MVP.
+- Raw CV data in PostgreSQL is not application-layer encrypted; keep this
+  on encrypted local storage and do not expose it publicly without a
+  production security/operations review. PyMuPDF's existing free/open-source
+  licensing is subject to its license terms; review distribution obligations
+  before using the app commercially.
+
+No paid service or purchase is necessary for the local workflow. User
+authentication and integration configuration are deliberately not faked.

@@ -145,3 +145,6 @@ See [local Compose and Kubernetes setup](STAGE12_HANDOFF.md). No paid service re
 See [security controls, local Google setup and verification](SECURITY.md).
 Password storage uses Argon2id; SHA-256 is used where appropriate for integrity
 and HMAC signatures, not as a fast substitute for password hashing.
+
+See [final project handoff and verified results](FINAL_HANDOFF.md) for stage
+commits, test results, local startup instructions and outstanding live checks.
