@@ -69,7 +69,8 @@ sympy==1.14.0
 threadpoolctl==3.8.0
 
 # Deep Learning - PyTorch CPU (Windows x64, Python 3.12)
-torch @ https://download.pytorch.org/whl/cpu/torch-2.15.0%2Bcpu-cp312-cp312-win_amd64.whl
+torch @ https://download.pytorch.org/whl/cpu/torch-2.15.0%2Bcpu-cp312-cp312-win_amd64.whl ; sys_platform == "win32" and platform_machine == "AMD64"
+torch @ https://download.pytorch.org/whl/cpu/torch-2.15.0%2Bcpu-cp312-cp312-manylinux_2_28_x86_64.whl ; sys_platform == "linux" and platform_machine == "x86_64"
 transformers==5.27.0
 sentence-transformers==6.3.0
 kernels==0.19.1
