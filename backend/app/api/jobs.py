@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import select, or_
+from sqlalchemy import select, or_, and_
 from sqlalchemy.orm import Session
 from app.api.dependencies import get_current_user
 from app.core.database import get_db
@@ -64,8 +64,15 @@ def list_jobs(db: Session = Depends(get_db),
         stmt = stmt.where(Job.workplace == workplace)
     if max_age_days is not None:
         now = datetime.now(timezone.utc)
-        stmt = stmt.where(Job.published_at >= now - timedelta(days=max_age_days),
-                          Job.published_at <= now)
+        stmt = stmt.where(
+        or_(
+            Job.published_at.is_(None),
+            and_(
+                Job.published_at >= now - timedelta(days=max_age_days),
+                Job.published_at <= now
+            )
+        )
+    )
     return db.scalars(stmt.order_by(Job.published_at.desc().nulls_last(), Job.id)
                       .limit(limit).offset(offset)).all()
 

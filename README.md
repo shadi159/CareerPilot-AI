@@ -167,7 +167,17 @@ python -m app.jobs.import_leads verified-leads.json --validate-only
 python -m app.jobs.import_leads verified-leads.json
 ```
 
-The importer requires an official posting URL and verified publication date, preserves stable identity, and avoids treating imports as newly posted jobs. See [source coverage and the lead JSON format](LEAD_SOURCES.md). The system does not bypass premium access or submit applications automatically.
+The importer requires an official posting URL. A verified
+publication date is optional when the original date is
+unavailable. Unknown publication dates are stored as NULL
+and remain eligible when a maximum job age filter is applied.
+Known publication dates must not be in the future.
+
+The importer preserves stable identity and the earliest known
+publication date, avoiding treating imports as newly posted
+jobs. See [source coverage and the lead JSON format](LEAD_SOURCES.md).
+The system does not bypass premium access or submit
+applications automatically.
 
 ## Matching methodology
 

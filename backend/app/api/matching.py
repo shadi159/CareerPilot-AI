@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel
-from sqlalchemy import select, or_
+from sqlalchemy import select, or_, and_
 from sqlalchemy.orm import Session
 from app.api.dependencies import get_current_user
 from app.api.jobs import JobSummary, NORTH_LOCATIONS, JUNIOR_TITLES
@@ -70,9 +70,17 @@ def matches(analysis_id: UUID, response: Response, user: User = Depends(get_curr
         stmt = stmt.where(Job.location.icontains(location, autoescape=True))
     if workplace:
         stmt = stmt.where(Job.workplace == workplace)
-    if max_age_days:
+    if max_age_days is not None:
         now = datetime.now(timezone.utc)
-        stmt = stmt.where(Job.published_at >= now-timedelta(days=max_age_days), Job.published_at <= now)
+        stmt = stmt.where(
+        or_(
+            Job.published_at.is_(None),
+            and_(
+                Job.published_at >= now - timedelta(days=max_age_days),
+                Job.published_at <= now
+            )
+        )
+    )
     candidates = db.scalars(stmt.order_by(Job.published_at.desc().nulls_last(),Job.id).limit(101)).all()
     truncated = len(candidates) > 100
     jobs = candidates[:100]

@@ -69,7 +69,7 @@ class VerifiedLead(BaseModel):
     workplace: str = 'unknown'
     description: str = Field(min_length=1, max_length=50000)
     official_url: str = Field(max_length=2000)
-    published_at: datetime
+    published_at: datetime | None = None
     active: bool = True
 
     @field_validator('source')
@@ -91,10 +91,24 @@ class VerifiedLead(BaseModel):
     @model_validator(mode='after')
     def validate_posting(self):
         self.posting()
-        if self.published_at > datetime.now(timezone.utc):
+
+        if (
+            self.published_at is not None
+            and self.published_at > datetime.now(timezone.utc)
+        ):
             raise ValueError('Publication date is in the future')
-        if not all(x.strip() for x in (self.company,self.title,self.location,plain_text(self.description))):
+
+        if not all(
+            x.strip()
+            for x in (
+                self.company,
+                self.title,
+                self.location,
+                plain_text(self.description)
+            )
+        ):
             raise ValueError('Verified posting details cannot be empty')
+
         return self
 
     def posting(self):

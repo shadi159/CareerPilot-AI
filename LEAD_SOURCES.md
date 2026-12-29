@@ -69,6 +69,18 @@ the example as a real job):
   }
 ]
 ```
+### Publication date policy
+
+- `published_at` is optional.
+- If the original publication date is known, provide a verified
+  ISO 8601 timestamp with timezone information.
+- If the date is unknown, omit the field or set it to `null`.
+- Never substitute the import date or invent a publication date.
+- Future publication dates are rejected by the verified lead importer.
+- Job search and matching retain undated postings when a
+  maximum age filter is enabled.
+- Repeated imports preserve the earliest known publication date.
+
 
 Allowed source keys: linkedin, hiremetech, alljobs, nvidia, google,
 microsoft, amdocs, bmc, copyleaks, sandisk, genpact, paloalto, checkpoint,

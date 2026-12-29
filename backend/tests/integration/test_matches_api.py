@@ -52,3 +52,133 @@ def test_reviewed_owner_rankings(client,db_session):
     assert client.get("/api/v1/jobs?query=Python&workplace=unknown",headers=owner["headers"]).status_code==200
     from uuid import uuid4
     assert client.get(path+f"/jobs/{uuid4()}/learning",headers=owner["headers"]).status_code==404
+
+def test_matching_date_filter_includes_unknown_dates(client, db_session):
+    from datetime import timedelta
+
+    owner = create_authenticated_user(client)
+
+    with pymupdf.open() as pdf:
+        pdf.new_page().insert_text(
+            (40, 40),
+            "Example Person\nSkills: Python"
+        )
+        data = pdf.tobytes()
+
+    uploaded = client.post(
+        "/api/v1/resumes",
+        headers=owner["headers"],
+        files={"file": ("cv.pdf", data, "application/pdf")}
+    )
+
+    assert uploaded.status_code == 201
+
+    requested = client.post(
+        f"/api/v1/resumes/{uploaded.json()['id']}/analyses",
+        headers=owner["headers"]
+    )
+
+    assert requested.status_code == 202
+
+    assert process_analysis(
+        db_session,
+        UUID(requested.json()["id"])
+    )
+
+    path = requested.headers["location"]
+
+    profile = client.get(
+        path + "/profile",
+        headers=owner["headers"]
+    ).json()
+
+    profile["profile_data"]["skills"][0]["review_status"] = "confirmed"
+
+    updated = client.put(
+        path + "/profile",
+        headers=owner["headers"],
+        json={
+            "revision": 1,
+            "profile_data": profile["profile_data"]
+        }
+    )
+
+    assert updated.status_code == 200
+
+    confirmed = client.post(
+        path + "/profile/confirm",
+        headers=owner["headers"],
+        json={"revision": 2}
+    )
+
+    assert confirmed.status_code == 200
+
+    board = Board(
+        provider="ashby",
+        slug="matching-date-test",
+        company="Synthetic"
+    )
+
+    now = datetime.now(timezone.utc)
+
+    cases = [
+        ("today", now),
+        ("recent", now - timedelta(days=7)),
+        ("near-limit", now - timedelta(days=13)),
+        ("old", now - timedelta(days=15)),
+        ("very-old", now - timedelta(days=30)),
+        ("unknown", None),
+        ("future", now + timedelta(days=1)),
+    ]
+
+    postings = [
+        Posting(
+            external_id=key,
+            title=f"Python Developer {key}",
+            location="Haifa",
+            description="Python",
+            url=f"https://example.com/jobs/{key}",
+            published_at=date
+        )
+        for key, date in cases
+    ]
+
+    inactive = Posting(
+        external_id="inactive",
+        title="Python Developer inactive",
+        location="Haifa",
+        description="Python",
+        url="https://example.com/jobs/inactive",
+        published_at=None
+    )
+
+    refresh(db_session, board, postings + [inactive])
+    refresh(db_session, board, postings)
+
+    response = client.get(
+        path + "/matches?region=north_israel&max_age_days=14",
+        headers=owner["headers"]
+    )
+
+    assert response.status_code == 200
+
+    payload = response.json()
+
+    assert payload["candidates_evaluated"] == 4
+
+    titles = {
+        item["job"]["title"]
+        for item in payload["items"]
+    }
+
+    assert titles == {
+        "Python Developer today",
+        "Python Developer recent",
+        "Python Developer near-limit",
+        "Python Developer unknown"
+    }
+
+    assert all(
+        item["score"] == 100
+        for item in payload["items"]
+    )
