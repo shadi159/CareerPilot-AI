@@ -85,8 +85,13 @@ docker compose --profile app up -d
 
 Open **[http://localhost:8080](http://localhost:8080)**. The API is available at [http://localhost:8000/docs](http://localhost:8000/docs).
 
-The migration container runs before the application, worker, and dispatcher. The frontend serves the API through a same-origin reverse proxy. See [deployment instructions](STAGE12_HANDOFF.md) for local Kubernetes, model provisioning, and configuration.
-
+For the browser smoke test, install Chromium with
+`npx playwright install chromium`, start the disposable
+backend and Vite, and run `npm run smoke`.
+See [CV validation](CV_VALIDATION.md) and the
+[semantic benchmark](backend/evaluation/SEMANTIC_BENCHMARK.md)
+for reproducibility. Personal CVs, credentials, and model
+weights are not included in Git.
 ### Option B — Native development
 
 From the repository root, create and configure `.env` as above and start the databases:
@@ -224,7 +229,13 @@ npm run test
 npm run build
 ```
 
-For the browser smoke test, install Chromium with `npx playwright install chromium`, start the disposable backend and Vite, and run `npm run smoke`. See [CV validation](CV_VALIDATION.md), [frontend smoke instructions](STAGE11_HANDOFF.md), and the [semantic benchmark](backend/evaluation/SEMANTIC_BENCHMARK.md) for reproducibility. Personal CVs, credentials, and model weights are not included in Git.
+For the browser smoke test, install Chromium with
+`npx playwright install chromium`, start the disposable
+backend and Vite, and run `npm run smoke`.
+See [CV validation](CV_VALIDATION.md) and the
+[semantic benchmark](backend/evaluation/SEMANTIC_BENCHMARK.md)
+for reproducibility. Personal CVs, credentials, and model
+weights are not included in Git.
 
 ## Security and scope
 
@@ -251,14 +262,14 @@ CareerPilot-AI/
 
 | Topic | Documentation |
 | --- | --- |
-| CV parsing, evidence, asynchronous processing, reliability | [Stage 5 handoff](STAGE5_HANDOFF.md), [CV validation and regression case study](CV_VALIDATION.md) |
-| Public job discovery and verified employer lead imports | [Stage 6 handoff](STAGE6_HANDOFF.md), [Expanded sources and learning](LEAD_SOURCES.md) |
-| Explainable AI matching | [Stage 7 handoff](STAGE7_HANDOFF.md) |
-| Skill gaps and learning resources | [Stage 8 handoff](STAGE8_HANDOFF.md) |
-| Bilingual agent and optional local LLM | [Stage 9 handoff](STAGE9_HANDOFF.md) |
-| Automation | [Make setup](automation/MAKE_SETUP.md), [Stage 10 n8n handoff](STAGE10_HANDOFF.md) |
-| UI and frontend | [Stage 11 handoff](STAGE11_HANDOFF.md) |
-| Local deployment | [Stage 12 handoff](STAGE12_HANDOFF.md) |
+| CV parsing, evidence, asynchronous processing, reliability | [CV validation and regression case study](CV_VALIDATION.md) |
+| Public job discovery and verified employer lead imports | [Job sources and learning resources](LEAD_SOURCES.md) |
+| Explainable AI matching | Skills-based and semantic job matching |
+| Skill gaps and learning resources | Personalized learning recommendations |
+| Bilingual agent and optional local LLM | Hebrew and English career assistance |
+| Automation | [Make setup](automation/MAKE_SETUP.md) |
+| UI and frontend | React, TypeScript, Vite, and Tailwind CSS |
+| Local deployment | Docker Compose and Kubernetes |
 | Security, Google configuration, verification | [Security](SECURITY.md), [Final MVP handoff](FINAL_HANDOFF.md) |
 
 ---

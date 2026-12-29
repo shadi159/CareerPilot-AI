@@ -59,7 +59,7 @@ encryption. No audit can certify the absence of all vulnerabilities.
 2. Verify the local `.env` contains the existing DB credentials and a
    strong random JWT secret. Do not commit it; new Google/Make settings are
    optional. See .env.example.
-3. Follow [STAGE12_HANDOFF.md](STAGE12_HANDOFF.md): build the Compose app
+3. Follow the deployment instructions in [README.md](README.md):
    profile, provision the free pinned model, and start it. Open
    http://localhost:8080. Existing Stage 5 backend-only development commands
    still work.
