@@ -377,7 +377,7 @@ def test_chat_local_llm_geographic_restriction(
     monkeypatch.setattr(
         chat_module,
         "local_plan",
-        lambda message: Plan(intent="jobs"),
+        unexpected_model_call,
     )
 
     owner = create_authenticated_user(client)
@@ -395,7 +395,7 @@ def test_chat_local_llm_geographic_restriction(
 
     data = response.json()
 
-    assert data["method"] == "local_llm"
+    assert data["method"] == "rules"
     assert expected_text in data["answer"]
     assert data["jobs"] == []
     assert data["matches"] is None
@@ -414,7 +414,7 @@ def test_chat_llm_fallback_geographic_restriction(
     )
 
     def unavailable(message):
-        raise OSError("Local model unavailable")
+        pytest.fail("Model must not run for unsupported locations")
 
     monkeypatch.setattr(
         chat_module,
@@ -437,7 +437,7 @@ def test_chat_llm_fallback_geographic_restriction(
 
     data = response.json()
 
-    assert data["method"] == "rules_fallback"
+    assert data["method"] == "rules"
     assert "Israeli job market" in data["answer"]
     assert data["jobs"] == []
     assert data["matches"] is None
@@ -471,7 +471,7 @@ def test_chat_local_llm_preserves_location(
     monkeypatch.setattr(
         chat_module,
         "local_plan",
-        lambda message: Plan(intent="jobs"),
+        unexpected_model_call,
     )
 
     owner = create_authenticated_user(client)
@@ -489,7 +489,7 @@ def test_chat_local_llm_preserves_location(
 
     data = response.json()
 
-    assert data["method"] == "local_llm"
+    assert data["method"] == "rules"
     assert data["jobs"]
 
     assert all(
@@ -530,7 +530,7 @@ def test_chat_geographic_guard_independent_of_llm_intent(
     monkeypatch.setattr(
         chat_module,
         "local_plan",
-        lambda message: Plan(intent=model_intent),
+        unexpected_model_call,
     )
 
     owner = create_authenticated_user(client)
@@ -553,3 +553,7 @@ def test_chat_geographic_guard_independent_of_llm_intent(
     assert data["matches"] is None
     assert data["learning"] is None
     assert data["courses"] == []
+
+
+def unexpected_model_call(message):
+    pytest.fail("Model must not run for explicit geographic requests")

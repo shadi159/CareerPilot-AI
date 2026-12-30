@@ -22,12 +22,12 @@ def test_chat_llm_fallback_and_help(client,monkeypatch):
     monkeypatch.setattr(settings,"LOCAL_CHAT_MODEL_ENABLED",True)
     def unavailable(message):raise OSError("offline")
     monkeypatch.setattr(chat,"local_plan",unavailable)
-    response=client.post("/api/v1/chat",json={"message":"hello"},headers=owner["headers"])
+    response=client.post("/api/v1/chat",json={"message":"What should I do next in my career?"},headers=owner["headers"])
     assert response.status_code==200
     assert response.json()["method"]=="rules_fallback"
     from app.agents.router import Plan
     monkeypatch.setattr(chat,"local_plan",lambda message:Plan(intent="help"))
-    assert client.post("/api/v1/chat",json={"message":"hello"},headers=owner["headers"]).json()["method"]=="local_llm"
+    assert client.post("/api/v1/chat",json={"message":"What should I do next in my career?"},headers=owner["headers"]).json()["method"]=="local_llm"
 
 def test_chat_targeted_course_and_junior_filter(client,db_session):
     owner=create_authenticated_user(client)

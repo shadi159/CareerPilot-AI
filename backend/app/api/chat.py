@@ -3,7 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
-from app.agents.router import rules, local_plan
+from app.agents.router import rules, local_plan, should_use_local_model
 from app.agents.geography import detect_geography
 from app.agents.language import resolve_chat_language
 from app.api.dependencies import get_current_user
@@ -41,12 +41,6 @@ def chat(body:ChatRequest,response:Response,user:User=Depends(get_current_user),
     response.headers["Cache-Control"]="no-store"
     parsed=rules(body.message)
     method="rules"
-    if settings.LOCAL_CHAT_MODEL_ENABLED:
-        try:
-            parsed=local_plan(body.message)
-            method="local_llm"
-        except (OSError, ValueError, KeyError, TypeError):
-            method="rules_fallback"
     response_language = resolve_chat_language(body.message, body.language)
     he = response_language == "he"
 
@@ -66,6 +60,16 @@ def chat(body:ChatRequest,response:Response,user:User=Depends(get_current_user),
             ),
             method=method,
         )
+
+    if (
+        settings.LOCAL_CHAT_MODEL_ENABLED
+        and should_use_local_model(body.message, parsed)
+    ):
+        try:
+            parsed = local_plan(body.message)
+            method = "local_llm"
+        except (OSError, ValueError, KeyError, TypeError):
+            method = "rules_fallback"
 
     search_location = geography.location or ""
     search_region = geography.region or parsed.region

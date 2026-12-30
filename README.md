@@ -238,7 +238,7 @@ is retained below for comparison.
 
 | Test | Result |
 | --- | --- |
-| Latest backend regression (30 Dec 2026) | **1,513 passed, 1 skipped** |
+| Latest backend regression (30 Dec 2026) | **1,571 passed, 1 skipped** |
 | Historical regression including actual offline E5 model | **1,292 passed, 0 skipped** |
 | Geographic intent unit tests | **32/32 passed** |
 | Chat language unit tests | **27/27 passed** |
@@ -293,6 +293,43 @@ See [CV validation](CV_VALIDATION.md) and the
 [semantic benchmark](backend/evaluation/SEMANTIC_BENCHMARK.md)
 for reproducibility. Personal CVs, credentials, and model
 weights are not included in Git.
+
+## Bilingual hybrid AI routing
+
+CareerPilot AI combines deterministic intent recognition with
+an optional local Qwen 2.5 3B model through Ollama.
+
+- Supports English and Hebrew career requests.
+- Uses deterministic rules for recognized intents and greetings.
+- Uses the optional LLM for unresolved, nontrivial requests.
+- Validates supported geographic requests before model inference.
+- Derives search filters from deterministic rules.
+- Validates model output against a typed Pydantic schema.
+- Falls back to deterministic routing on handled model failures.
+- Requires no paid external AI API.
+
+### Local AI verification (30 Dec 2026)
+
+| Verification | Result |
+| --- | --- |
+| Direct Qwen bilingual benchmark | 20/20 passed |
+| Hybrid routing benchmark | 16/16 passed |
+| English classification | 10/10 passed |
+| Hebrew classification | 10/10 passed |
+| Targeted automated regression | 174/174 passed |
+| Full backend regression | 1,571 passed, 1 skipped |
+| Average direct warm LLM latency | 1.825 seconds |
+| Average hybrid rules latency | 0.8 milliseconds |
+| Average hybrid LLM latency | 1.605 seconds |
+| LLM calls avoided in hybrid benchmark | 62.5% |
+
+The benchmark used a local NVIDIA GTX 1050 Ti with 4 GiB VRAM.
+Results describe the tested scenarios, not general model accuracy.
+Some benchmark inputs overlap with system prompt examples.
+
+The optional LLM remains disabled by default.
+Further adversarial testing, fallback hardening, concurrency
+testing, and Docker-to-Ollama integration remain outstanding.
 
 ## Security and scope
 

@@ -176,7 +176,7 @@ IP change. It did not establish zero-downtime availability.
 
 | Verification | Result |
 | --- | --- |
-| Latest backend regression | 1,513 passed, 1 skipped |
+| Latest backend regression | 1,571 passed, 1 skipped |
 | Geographic intent unit tests | 32/32 passed |
 | Chat language unit tests | 27/27 passed |
 | Chat language API integration tests | 16/16 passed |
@@ -217,9 +217,9 @@ These counts represent a point-in-time catalog snapshot.
 
 ### 7. Outstanding verification and limitations
 
-- Complete the skipped local-model regression test.
-- Validate the optional Ollama planning workflow with a real
-  local model.
+- The skipped E5 smoke test passed separately in Docker.
+- Complete Ollama security, fallback, concurrency, and
+  Docker integration verification.
 - Complete remaining local application verification.
 - Validate actual Google Sign-In after OAuth configuration.
 - Complete production cloud architecture and security review.
@@ -230,3 +230,97 @@ These counts represent a point-in-time catalog snapshot.
 The current system remains a locally verified MVP.
 Production cloud deployment has not yet been completed.
 No paid AI API is required for the core local workflow.
+
+## Bilingual intent routing improvements - 30 Dec 2026
+
+### Objectives
+
+Improve bilingual intent classification, prevent model-generated
+filter changes, and avoid unnecessary local model inference.
+
+### Implementation
+
+- Expanded English matching intent patterns.
+- Improved Hebrew CV update recognition.
+- Added deterministic hybrid routing decisions.
+- Moved geographic validation before optional model inference.
+- Restricted model-derived decisions to supported intents.
+- Preserved deterministic region, workplace, skill, and junior filters.
+- Improved the bilingual Qwen system prompt.
+- Added 58 automated regression cases.
+
+### Model configuration
+
+| Parameter | Value |
+| --- | --- |
+| Model | qwen2.5:3b |
+| Runtime | Ollama 0.30.10 |
+| Endpoint | Local loopback |
+| Temperature | 0 |
+| Context window | 2048 tokens |
+| Maximum generated tokens | 128 |
+| Request timeout | 20 seconds |
+| Maximum accepted response | 65536 bytes |
+| Streaming | Disabled |
+| Default activation | Disabled |
+
+### Validation results
+
+| Verification | Result |
+| --- | --- |
+| Original direct LLM benchmark | 8/12 passed |
+| Updated direct LLM benchmark | 20/20 passed |
+| Updated hybrid benchmark | 16/16 passed |
+| Targeted regression | 174/174 passed |
+| Full backend regression | 1571 passed, 1 skipped |
+| Full regression duration | 108.25 seconds |
+| Dependency consistency | Passed |
+| Git whitespace validation | Passed |
+
+Benchmark datasets are not identical and partially overlap
+with system prompt examples. The observed improvement does
+not establish independent generalization accuracy.
+
+The skipped E5 smoke test was executed successfully in a
+separate Docker test run. Test groups overlap.
+
+### Performance and hardware
+
+| Metric | Observed value |
+| --- | --- |
+| GPU | NVIDIA GeForce GTX 1050 Ti |
+| GPU offload | 100% |
+| Model disk size | 1.9 GB |
+| Loaded model size | 2.1 GB |
+| Warm-up duration | 7.558 seconds |
+| Direct average warm latency | 1.825 seconds |
+| Direct maximum warm latency | 3.811 seconds |
+| Hybrid average rules latency | 0.8 milliseconds |
+| Hybrid average LLM latency | 1.605 seconds |
+| Hybrid rules-only requests | 10/16 |
+| Hybrid model requests | 6/16 |
+| Avoided model calls | 62.5% |
+| GPU memory snapshot | 2250/4096 MiB |
+| GPU temperature snapshot | 77 C |
+| Available system RAM snapshot | 6.52 GiB |
+| Docker memory snapshot | 409.55 MiB |
+
+Resource measurements are point-in-time snapshots, not peak
+concurrent-load measurements.
+
+### Outstanding work
+
+- Validate adversarial English and Hebrew requests.
+- Harden malformed model response handling.
+- Verify fallback during actual model unavailability.
+- Validate timeout and response-size protections.
+- Test concurrent model requests and resource limits.
+- Review deterministic routing of unsupported actions.
+- Review model licensing before commercial deployment.
+- Complete secure Docker-to-Ollama communication.
+- Rebuild the backend image and repeat runtime verification.
+
+The optional model remains disabled by default.
+The system prompt is not an independent security boundary.
+The updated routing was tested in the local Python environment;
+the running Docker image has not yet been rebuilt with these changes.
