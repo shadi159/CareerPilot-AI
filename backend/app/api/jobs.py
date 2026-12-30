@@ -9,15 +9,7 @@ from app.api.dependencies import get_current_user
 from app.core.database import get_db
 from app.models.job import Job
 from app.jobs.lead_sources import SOURCES, Source
-
-# Conservative explicit locality aliases; an unknown location never matches.
-NORTH_LOCATIONS = (
-    "Haifa", "Yokneam", "Yoqneam", "Nazareth", "Galilee", "Golan", "Kiryat Shmona",
-    "Qiryat Shemona", "Tel Hai", "Karmiel", "Acre", "Akko", "Nahariya", "Tiberias",
-    "Afula", "Migdal Haemek", "North District", "Northern District",
-    "חיפה", "יקנעם", "יוקנעם", "נצרת", "גליל", "גולן", "קריית שמונה", "קרית שמונה",
-    "תל חי", "כרמיאל", "עכו", "נהריה", "טבריה", "עפולה", "מגדל העמק", "מחוז הצפון",
-)
+from app.jobs.location import geographic_filter
 
 JUNIOR_TITLES = ("junior", "entry level", "entry-level", "graduate", "early career", "new grad", "ג׳וניור", "ג'וניור", "בוגר")
 
@@ -49,7 +41,10 @@ def list_jobs(db: Session = Depends(get_db),
               max_age_days: Annotated[int | None, Query(ge=1, le=365)] = None,
               limit: Annotated[int, Query(ge=1, le=100)] = 50,
               offset: Annotated[int, Query(ge=0, le=10000)] = 0):
-    stmt = select(Job).where(Job.active.is_(True))
+    stmt = select(Job).where(
+        Job.active.is_(True),
+        geographic_filter(region),
+    )
     if query:
         stmt = stmt.where(or_(Job.title.icontains(query, autoescape=True),
                               Job.company.icontains(query, autoescape=True),
@@ -58,8 +53,6 @@ def list_jobs(db: Session = Depends(get_db),
         stmt = stmt.where(or_(*(Job.title.icontains(term, autoescape=True) for term in JUNIOR_TITLES)))
     if location:
         stmt = stmt.where(Job.location.icontains(location, autoescape=True))
-    if region == "north_israel":
-        stmt = stmt.where(or_(*(Job.location.icontains(city, autoescape=True) for city in NORTH_LOCATIONS)))
     if workplace:
         stmt = stmt.where(Job.workplace == workplace)
     if max_age_days is not None:
@@ -82,7 +75,13 @@ def discovery_sources():
 
 @router.get("/{job_id}", response_model=JobDetail)
 def get_job(job_id: UUID, db: Session = Depends(get_db)):
-    job = db.scalar(select(Job).where(Job.id == job_id, Job.active.is_(True)))
+    job = db.scalar(
+        select(Job).where(
+            Job.id == job_id,
+            Job.active.is_(True),
+            geographic_filter(),
+        )
+    )
     if job is None:
         raise HTTPException(404, "Job not found")
     return job

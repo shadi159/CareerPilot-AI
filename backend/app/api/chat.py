@@ -4,6 +4,8 @@ from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 from app.agents.router import rules, local_plan
+from app.agents.geography import detect_geography
+from app.agents.language import resolve_chat_language
 from app.api.dependencies import get_current_user
 from app.api.jobs import JobSummary, list_jobs
 from app.api.learning import LearningPlan, CourseRecommendation, plan as learning_plan
@@ -45,7 +47,29 @@ def chat(body:ChatRequest,response:Response,user:User=Depends(get_current_user),
             method="local_llm"
         except (OSError, ValueError, KeyError, TypeError):
             method="rules_fallback"
-    he=body.language=="he"
+    response_language = resolve_chat_language(body.message, body.language)
+    he = response_language == "he"
+
+    geography = detect_geography(body.message)
+
+    if geography.unsupported:
+        return ChatReply(
+            answer=(
+                "CareerPilot AI מיועד לחיפוש משרות בישראל בלבד. "
+                "המיקום שביקשת אינו נתמך כרגע. "
+                "ניתן לחפש משרות בישראל, בצפון או בערים נתמכות בישראל."
+                if he else
+                "CareerPilot AI focuses exclusively on the Israeli job market. "
+                "The requested location is currently not supported. "
+                "You can search for jobs in Israel, Northern Israel, "
+                "or supported Israeli cities."
+            ),
+            method=method,
+        )
+
+    search_location = geography.location or ""
+    search_region = geography.region or parsed.region
+
     if parsed.intent=="learning" and parsed.query:
         keys=tuple(s.normalized_name for s in extract_skills(ExtractionResult("docx",body.message,0),()))
         resources,_=recommend(SkillMatch((),keys,0))
@@ -59,15 +83,39 @@ def chat(body:ChatRequest,response:Response,user:User=Depends(get_current_user),
                          "Here are learning resources for the identified skill gaps.",
                          method=method,learning=learning)
     if parsed.intent=="matches" and body.analysis_id:
-        results=rank_matches(body.analysis_id,response,user,db,region=parsed.region,
-                             location="",query=parsed.query or "",junior=parsed.junior,workplace=parsed.workplace,max_age_days=body.max_age_days,
-                             method="skills",limit=10)
+
+        results = rank_matches(
+            body.analysis_id,
+            response,
+            user,
+            db,
+            region=search_region,
+            location=search_location,
+            query=parsed.query or "",
+            junior=parsed.junior,
+            workplace=parsed.workplace,
+            max_age_days=body.max_age_days,
+            method="skills",
+            limit=10,
+        )
+
         return ChatReply(answer="הנה המשרות המדורגות לפי מיומנויות שאישרת." if he else
                          "Here are jobs ranked against your confirmed skills.",
                          method=method,matches=results)
     if parsed.intent in {"jobs","matches"}:
-        jobs=list_jobs(db=db,query=parsed.query or "",location="",workplace=parsed.workplace,region=parsed.region,junior=parsed.junior,
-                       max_age_days=body.max_age_days,limit=10,offset=0)
+
+        jobs = list_jobs(
+            db=db,
+            query=parsed.query or "",
+            location=search_location,
+            workplace=parsed.workplace,
+            region=search_region,
+            junior=parsed.junior,
+            max_age_days=body.max_age_days,
+            limit=10,
+            offset=0,
+        )
+
         msg=("הנה המשרות שמצאתי בקטלוג. כדי להתאים לפרופיל, בחר ניתוח קורות חיים מאושר." if he else
              "Here are jobs in the catalog. Select a reviewed resume profile for personalized ranking.")
         return ChatReply(answer=msg,method=method,jobs=[JobSummary.model_validate(j) for j in jobs])

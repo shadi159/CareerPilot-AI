@@ -9,6 +9,7 @@ from app.core.database import get_db
 from app.jobs.learning import CATALOG, CATALOG_VERSION, recommend
 from app.jobs.matching import compare_skills
 from app.models import Job, User
+from app.jobs.location import geographic_filter
 
 router=APIRouter(prefix="/api/v1/analyses",tags=["Skill gaps and learning"])
 
@@ -33,7 +34,13 @@ def plan(analysis_id: UUID,job_id: UUID,response: Response,user:User=Depends(get
          db:Session=Depends(get_db)):
     response.headers["Cache-Control"]="no-store"
     record,profile=reviewed_profile(db,user.id,analysis_id)
-    job=db.scalar(select(Job).where(Job.id==job_id,Job.active.is_(True)))
+    job = db.scalar(
+        select(Job).where(
+            Job.id == job_id,
+            Job.active.is_(True),
+            geographic_filter(),
+        )
+    )
     if job is None:
         raise HTTPException(404,"Job not found")
     gaps=compare_skills(profile,job.title,job.description)

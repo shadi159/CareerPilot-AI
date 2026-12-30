@@ -25,6 +25,9 @@ The system supports **English and Hebrew**, including a right-to-left interface.
 | Bilingual career assistant | Uses grounded, typed queries against the job catalog, profile matches, and course resources. Optional local Ollama planning is available. |
 | Automation | Scheduled job refresh through direct public APIs, the preferred authenticated Make workflow, or optional local n8n. |
 | Security and privacy | Argon2id password hashing, signed JWTs, rate limits, upload restrictions, ownership checks, no-store analysis responses, and optional Google Sign-In. |
+| Geographic job filtering | Restricts job discovery and matching to the Israeli job market, with support for Northern Israel and recognized Israeli cities. |
+| Automatic chat language detection | Detects Hebrew and English independently of the interface language, supports mixed-language requests, and uses the interface language as a fallback for ambiguous messages. |
+| Geographic chat validation | Identifies supported job-search locations and rejects unsupported international locations in the detected conversation language. |
 
 ## Architecture
 
@@ -92,6 +95,22 @@ See [CV validation](CV_VALIDATION.md) and the
 [semantic benchmark](backend/evaluation/SEMANTIC_BENCHMARK.md)
 for reproducibility. Personal CVs, credentials, and model
 weights are not included in Git.
+
+
+**Docker networking and resilience**
+
+The Nginx reverse proxy uses Docker's embedded DNS resolver
+(`127.0.0.11`) with a five-second DNS cache validity period.
+Backend addresses are resolved dynamically, allowing the frontend
+to recover after backend container IP changes without restarting Nginx.
+
+This behavior was verified in an isolated Docker network using two
+backend containers with different IP addresses. The same frontend
+container successfully communicated with both backends.
+
+This mechanism supports recovery after address changes but does not
+guarantee zero downtime during container replacement.
+
 ### Option B — Native development
 
 From the repository root, create and configure `.env` as above and start the databases:
@@ -163,6 +182,21 @@ docker compose --profile app run --rm backend python -m app.jobs.sync job_boards
 
 Add `--via-make` if using Make. Make Free was activated and tested against two live ATS endpoints; its free-plan credit limits apply. Direct sync does not require a Make account. Scheduling is configured on the local host.
 
+
+### Geographic scope
+
+CareerPilot AI currently focuses on the Israeli job market.
+
+- Job listings and matching results are restricted to recognized Israeli locations.
+- Northern Israel filtering supports recognized northern cities and districts.
+- International-only listings and remote positions without verified Israeli location information are excluded from search results.
+- Geographic restrictions are applied before matching candidate selection and ranking.
+- The chatbot rejects unsupported international job-search locations.
+
+Geographic classification uses deterministic location aliases and
+database filters rather than an external geocoding API.
+Coverage is limited to supported location formats and aliases.
+
 ### Additional job sources
 
 The dashboard's 16 source links provide discovery through employer career pages and job sites. They are **not** an assertion that all such websites provide unrestricted, free APIs or are automatically scraped. Verified public employer postings can be imported from these sources:
@@ -195,16 +229,39 @@ In skills mode, the match score is the fraction of recognizable job skill mentio
 
 ## Validation
 
-Latest local verification (24 December 2026, CV parsing update, [commit 9907c58](https://github.com/shadi159/CareerPilot-AI/commit/9907c5892225e5cd3b63ebfa4b5f842193c46509)):
+
+Latest local verification: 30 December 2026.
+
+Historical validation from 24 December 2026
+([commit 9907c58](https://github.com/shadi159/CareerPilot-AI/commit/9907c58))
+is retained below for comparison.
 
 | Test | Result |
 | --- | --- |
-| Backend regression including actual offline E5 model | **1,292 passed, 0 skipped** |
+| Latest backend regression (30 Dec 2026) | **1,513 passed, 1 skipped** |
+| Historical regression including actual offline E5 model | **1,292 passed, 0 skipped** |
+| Geographic intent unit tests | **32/32 passed** |
+| Chat language unit tests | **27/27 passed** |
+| Chat language API integration tests | **16/16 passed** |
+| Combined chat and geographic regression | **140/140 passed** |
+| Docker chat language verification | **5/5 passed** |
+| Manual bilingual chat verification | **14/14 passed** |
+| Nginx configuration and DNS recovery verification | **11/11 passed** |
+| Local Docker runtime | PostgreSQL 17, Valkey, FastAPI, Celery, dispatcher and Nginx verified |
 | Frontend | **4 Vitest tests passed**, TypeScript and production Vite build successful |
 | Real localhost E2E | Browser-based login, CV upload, queued analysis, review, matching, learning recommendations, logout; passed |
 | Resume QA | Two private PDF resumes and a synthetic DOCX validated; project grouping, descriptions, and skill taxonomy improved |
 | Public ATS | All **7** configured boards verified; **224** live entries returned at the time of testing |
 | GitHub Actions | [Backend and frontend CI passed](https://github.com/shadi159/CareerPilot-AI/actions/runs/51457318316) |
+
+
+The latest backend regression contains one skipped local-model test.
+The actual offline E5 model was verified in an earlier regression
+and separately loaded successfully inside the current Docker environment.
+
+The test groups above overlap and should not be added together.
+The latest regression is not a new code coverage measurement.
+
 
 The previous full-project coverage baseline was 95.48% combined statement/branch coverage; see [final handoff](FINAL_HANDOFF.md) for that historical measurement and security verification. The latest regression count above is not a new coverage measurement.
 
@@ -243,6 +300,10 @@ weights are not included in Git.
 - Google Sign-In is optional. Configure a free Web OAuth client ID and authorized local origin as documented in [SECURITY.md](SECURITY.md). Cryptographic and adversarial token tests passed; actual account sign-in still requires local client configuration.
 - Keep CVs on encrypted local storage. Raw resume contents in PostgreSQL are not application-layer encrypted. Do not expose the local service publicly without TLS, secret management, backups, and a production security review.
 - The local MVP does not claim perfect CV extraction, OCR of image-only documents, unrestricted web scraping, exhaustive course search, autonomous applications, or a production cloud deployment. Optional certificates, compute, and third-party services may have separate terms.
+- Geographic filtering and chat language detection run locally without paid external APIs.
+- Chat language detection supports Hebrew and English, with heuristic handling of mixed or ambiguous messages.
+- Geographic filtering does not independently verify work authorization, hiring eligibility, or every possible location format.
+- Dynamic Nginx DNS resolution has been verified locally in Docker; production cloud networking and availability require separate validation.
 
 ## Project structure
 

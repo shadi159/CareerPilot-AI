@@ -6,7 +6,8 @@ from pydantic import BaseModel
 from sqlalchemy import select, or_, and_
 from sqlalchemy.orm import Session
 from app.api.dependencies import get_current_user
-from app.api.jobs import JobSummary, NORTH_LOCATIONS, JUNIOR_TITLES
+from app.api.jobs import JobSummary, JUNIOR_TITLES
+from app.jobs.location import geographic_filter
 from app.core.database import get_db
 from app.jobs.matching import compare_skills, combined_score, semantic_scores
 from app.jobs.requirements import RequirementSignals, requirement_signals
@@ -59,9 +60,10 @@ def matches(analysis_id: UUID, response: Response, user: User = Depends(get_curr
             limit: Annotated[int, Query(ge=1, le=50)] = 20):
     response.headers["Cache-Control"] = "no-store"
     record, profile = reviewed_profile(db, user.id, analysis_id)
-    stmt = select(Job).where(Job.active.is_(True))
-    if region:
-        stmt = stmt.where(or_(*(Job.location.icontains(city, autoescape=True) for city in NORTH_LOCATIONS)))
+    stmt = select(Job).where(
+        Job.active.is_(True),
+        geographic_filter(region),
+    )
     if query:
         stmt=stmt.where(or_(Job.title.icontains(query,autoescape=True),Job.description.icontains(query,autoescape=True),Job.company.icontains(query,autoescape=True)))
     if junior:

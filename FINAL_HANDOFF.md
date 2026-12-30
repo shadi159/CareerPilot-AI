@@ -105,3 +105,128 @@ authentication and integration configuration are deliberately not faked.
 ## Make live integration follow-up
 
 See [verified activation and live checks](automation/MAKE_SETUP.md#verified-activation-24-dec-2026). No private webhook URL, API key or account identifier is committed.
+
+
+## Local deployment and engineering update — 30 December 2026
+
+### 1. Geographic job filtering
+
+- Restricted job search and matching to the Israeli job market.
+- Introduced shared geographic filtering for job listings,
+  matching, and job-based learning recommendations.
+- Added support for recognized Israeli cities and northern districts.
+- Applied geographic filtering before matching candidate selection
+  and ranking.
+- Excluded international-only listings and remote listings without
+  recognized Israeli location information.
+- Added deterministic geographic intent detection to the career assistant.
+- Preserved jobs with unknown publication dates when applying
+  maximum-age filters.
+
+Geographic filtering is based on recognized aliases and location
+formats. It does not provide universal geocoding or independently
+verify employment eligibility.
+
+### 2. Automatic conversation language detection
+
+- Added a dedicated chat language resolution module.
+- Separated conversation response language from interface language.
+- Supported Hebrew and English requests independently of the UI setting.
+- Added heuristic handling of mixed Hebrew and English requests.
+- Retained the interface language as a fallback for ambiguous inputs.
+- Preserved the existing CV language detection pipeline.
+- Added localized responses for unsupported job-search locations.
+
+Language detection runs locally without paid external APIs.
+Mixed-language and ambiguous requests remain subject to heuristic
+limitations.
+
+### 3. Frontend improvements
+
+- Clarified that job search focuses on Israel.
+- Updated English and Hebrew geographic search labels.
+- Added localized empty-result messages after job searches.
+- Preserved existing interface language settings and RTL support.
+
+### 4. Docker networking and reliability
+
+The Nginx reverse proxy was updated to use Docker's embedded
+DNS resolver at 127.0.0.11, with a five-second cache validity
+period and a five-second resolver timeout.
+
+Dynamic upstream resolution allows Nginx to recover after
+backend container IP changes without restarting the frontend.
+
+Verification included:
+
+- Successful frontend image rebuild.
+- Successful Nginx configuration validation.
+- Backend container recreation.
+- Direct backend and reverse-proxy health checks.
+- Isolated DNS recovery testing with two distinct backend IPs.
+- HTTP 200 responses from both test backends.
+- Preservation of the frontend container identity.
+- Removal of all temporary DNS test containers and their network.
+- Successful health checks after test environment cleanup.
+
+The isolated test demonstrated recovery after an actual upstream
+IP change. It did not establish zero-downtime availability.
+
+### 5. Validation results
+
+| Verification | Result |
+| --- | --- |
+| Latest backend regression | 1,513 passed, 1 skipped |
+| Geographic intent unit tests | 32/32 passed |
+| Chat language unit tests | 27/27 passed |
+| Chat language API integration tests | 16/16 passed |
+| Combined chat and geographic regression | 140/140 passed |
+| Docker chat language verification | 5/5 passed |
+| Manual bilingual chat verification | 14/14 passed |
+| Nginx verification | 11/11 passed |
+| Temporary environment cleanup | 10/10 passed |
+| Python dependency consistency | Passed |
+| Git whitespace validation | Passed |
+
+These test groups overlap and must not be added together.
+The latest regression does not represent a new coverage measurement.
+
+### 6. Local infrastructure verification
+
+The local Docker environment was verified with:
+
+- PostgreSQL 17
+- Valkey
+- FastAPI backend
+- React and TypeScript frontend
+- Nginx reverse proxy
+- Celery worker
+- Transactional outbox dispatcher
+- Alembic database migrations
+
+The pinned multilingual E5 model was loaded successfully
+inside Docker and produced finite, normalized 384-dimensional
+embeddings for English and Hebrew sample inputs.
+
+The configured public ATS synchronization returned 222 job
+records during the local verification. Geographic filtering
+identified 57 Israel-eligible records, including 19 northern
+records, according to the supported location rules.
+
+These counts represent a point-in-time catalog snapshot.
+
+### 7. Outstanding verification and limitations
+
+- Complete the skipped local-model regression test.
+- Validate the optional Ollama planning workflow with a real
+  local model.
+- Complete remaining local application verification.
+- Validate actual Google Sign-In after OAuth configuration.
+- Complete production cloud architecture and security review.
+- Deploy and validate the frontend and backend integration.
+- Verify production networking, TLS, secrets, persistence,
+  resource limits, and availability.
+
+The current system remains a locally verified MVP.
+Production cloud deployment has not yet been completed.
+No paid AI API is required for the core local workflow.
